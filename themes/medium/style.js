@@ -386,6 +386,9 @@ const Style = () => (
       overflow: hidden; overflow-wrap: anywhere; margin: auto 0;
       font-size: 16px; font-weight: 700; line-height: 1.35; letter-spacing: -.03em;
     }
+    /* Very long titles trade the summary line and a little size for a fourth line, so the title is not cut off. */
+    #theme-medium .medium-text-cover-long .medium-text-cover-title { -webkit-line-clamp: 4; font-size: 13.5px; line-height: 1.3; }
+    #theme-medium .medium-text-cover-long .medium-text-cover-summary { display: none; }
     #theme-medium .medium-text-cover-summary {
       display: block; flex-shrink: 0; overflow: hidden; white-space: nowrap;
       text-overflow: ellipsis; font-size: 8px; line-height: 1.4; opacity: .8;
@@ -404,8 +407,10 @@ const Style = () => (
       user-select: none; -webkit-touch-callout: none; touch-action: manipulation;
     }
     #theme-medium .medium-writing-badge::before { content: ''; position: absolute; inset: -6px -3px; }
+    #theme-medium .medium-writing-badge.ai-assisted { background: #f4eee3; border-color: #e3d6bf; color: #6b5536; }
     #theme-medium .medium-writing-badge.ai-generated { background: #f0edf5; border-color: #dcd4e7; color: #695777; }
     .dark #theme-medium .medium-writing-badge { background: #26392e; border-color: #435c4c; color: #b8cfbf; }
+    .dark #theme-medium .medium-writing-badge.ai-assisted { background: #3a3127; border-color: #5d4d38; color: #e2d2b6; }
     .dark #theme-medium .medium-writing-badge.ai-generated { background: #332d3d; border-color: #55475f; color: #cdbfdb; }
     #theme-medium .medium-writing-tooltip {
       position: absolute; z-index: 60; padding: 8px 12px;
@@ -418,7 +423,8 @@ const Style = () => (
     /* Article typography; wide blocks get space without stretching every paragraph. */
     #theme-medium .medium-article-header { max-width: var(--reading-width); margin: 0 auto; padding: 48px 0 30px; }
     #theme-medium .medium-back-link { display: inline-block; font-size: 12px; color: var(--muted); margin-bottom: 26px; }
-    #theme-medium .medium-article-heading { display: flex; align-items: baseline; gap: 12px; }
+    /* Short titles keep the badge on the same row; a title that needs more than one line moves it below. */
+    #theme-medium .medium-article-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
     #theme-medium .medium-article-heading h1 { min-width: 0; }
     #theme-medium .medium-article-header h1 { font-family: 'Noto Serif SC', serif; font-size: clamp(27px, 3vw, 38px); font-weight: 500; line-height: 1.55; letter-spacing: -.025em; overflow-wrap: anywhere; }
     #theme-medium .medium-article-meta { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-top: 22px; padding-bottom: 26px; border-bottom: 1px solid var(--line); font-size: 11px; color: var(--muted); }
@@ -585,7 +591,8 @@ const Style = () => (
       #theme-medium .medium-post-cover { width: 96px; aspect-ratio: 1; align-self: start; margin-top: 28px; }
       #theme-medium .medium-text-cover { padding: 9px; gap: 5px; }
       #theme-medium .medium-text-cover-category { font-size: 7px; padding-left: 4px; }
-      #theme-medium .medium-text-cover-title { font-size: 11px; line-height: 1.45; }
+      #theme-medium .medium-text-cover-title { font-size: 11px; line-height: 1.4; -webkit-line-clamp: 4; }
+      #theme-medium .medium-text-cover-long .medium-text-cover-title { font-size: 10px; }
       #theme-medium .medium-text-cover-summary { display: none; }
       #theme-medium .medium-post-summary { font-size: 13px; }
       #theme-medium .medium-post-meta { font-size: 10px; gap: 10px; }

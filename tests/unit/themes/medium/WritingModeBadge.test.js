@@ -78,3 +78,11 @@ it('keeps previous and next article links separate from interactive badges', () 
   }
   expect(screen.getAllByRole('link').map(link => link.getAttribute('href'))).toEqual(['/previous', '/next'])
 })
+
+it('labels AI-assisted articles with their own explanation', () => {
+  render(<WritingModeBadge writingMode='AI 协助' />)
+  const button = screen.getByRole('button', { name: 'AI 协助' })
+  expect(button).toHaveClass('ai-assisted')
+  fireEvent.click(button)
+  expect(screen.getByRole('tooltip')).toHaveTextContent('本文的观点来自我和 AI 的对话，由 AI 整理成文，经我确认后发布。')
+})

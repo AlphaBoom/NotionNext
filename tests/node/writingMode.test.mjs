@@ -19,6 +19,7 @@ test('legacy articles and blank Notion selects retain their original output', ()
 test('Notion selects and cached values give the same distinct disclosures', () => {
   for (const [label, mode, description] of [
     ['AI 润色', 'ai-polished', '本文由我撰写初稿，使用 AI 辅助润色措辞和语句，保留原有观点和主要内容。'],
+    ['AI 协助', 'ai-assisted', '本文的观点来自我和 AI 的对话，由 AI 整理成文，经我确认后发布。'],
     ['AI 生成', 'ai-generated', '本文由我提供大纲和写作思路，使用 AI 辅助生成正文。']
   ]) {
     for (const value of [label, [label], ` ${label} `, mode]) {
