@@ -75,7 +75,7 @@ describe('optional writingMode property', () => {
     expect(unfilled).toEqual(baseline)
     expect(unfilled.writingMode).toBe('')
 
-    for (const [label, expected] of [['AI 润色', 'ai-polished'], ['AI 生成', 'ai-generated']]) {
+    for (const [label, expected] of [['AI 润色', 'ai-polished'], ['AI 协助', 'ai-assisted'], ['AI 生成', 'ai-generated']]) {
       const result = await getPageProperties('post-id', {
         ...value, properties: { ...value.properties, ai: [[label]] }
       }, newSchema)

@@ -13,7 +13,7 @@ export interface SiteInfo {
 }
 
 export type PageStatus = 'Published' | 'Invisible'
-export type WritingMode = '' | 'ai-polished' | 'ai-generated'
+export type WritingMode = '' | 'ai-polished' | 'ai-assisted' | 'ai-generated'
 export type PageType = 'Post' | 'Page' | 'Notice' | 'Menu' | 'SubMenu'
 
 export interface PageDate {
