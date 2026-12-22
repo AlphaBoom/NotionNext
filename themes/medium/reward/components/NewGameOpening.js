@@ -7,10 +7,10 @@ const SEEN_KEY = 'quill-new-game-show-v1'
 // The curtains start to part here; a skip after this point changes nothing.
 const PARTING = { full: 3000, short: 900 }
 const CONFETTI = Array.from({ length: 36 }, (_, i) => ({
-  '--x': `${(i * 61) % 100}vw`,
-  '--drift': `${((i * 37) % 30) - 15}vw`,
+  '--x': `${(i * i * 7 + i * 41) % 100}vw`,
+  '--drift': `${((i * i * 11 + i * 17) % 30) - 15}vw`,
   '--turn': `${360 + ((i * 97) % 5) * 180}deg`,
-  '--wait': `${((i * 53) % 90) / 100}s`,
+  '--wait': `${((i * i * 13 + i * 29) % 90) / 100}s`,
   background: ['#ffd876', '#ff9ecb', '#9fe8ff', '#c9b0ff', '#fff6e0'][i % 5]
 }))
 

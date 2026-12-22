@@ -57,6 +57,7 @@ body:has(§) {
   --ng-tent-stripe: #fff3e2;
   --ng-lamp: #45286a;
   --ng-on-sky: #fffaf0;
+  --ng-ticket-plain: #fffaf3;
   background: #8a72c8;
   color-scheme: light;
 }
@@ -74,15 +75,16 @@ body:has(§) {
   --ng-orb: radial-gradient(circle at 38% 36%, #fffbe6 0 30%, #ffeeb8 62%, #f6d487 100%);
   --ng-orb-glow: #ffe9a0;
   --ng-cloud: #ffffff14;
-  --ng-far: #2c1c62;
-  --ng-castle: #1b1247;
-  --ng-roof: #120b35;
+  --ng-far: #3a2678;
+  --ng-castle: #241758;
+  --ng-roof: #160d40;
   --ng-flag: #ff7fae;
   --ng-window: #ffd261;
   --ng-near: #0d0828;
   --ng-tent: #6d1c4b;
   --ng-tent-stripe: #c98a4a;
   --ng-lamp: #3b2a6b;
+  --ng-ticket-plain: #3a2a80;
   background: #100d33;
   color-scheme: dark;
 }
@@ -208,7 +210,7 @@ body:has(.medium-intro-stage.is-playing) .ng-scene *, body:has(.medium-intro-sta
 @keyframes ng-drape-right { to { transform: skewX(1.6deg) scaleX(1.04); } }
 .ng-stage-beam {
   position: absolute; z-index: 0; top: -40px; left: 50%; width: 340px; height: 900px; margin-left: -170px; pointer-events: none;
-  background: linear-gradient(#fff6cf99, #fff6cf00 86%); clip-path: polygon(46% 0, 54% 0, 100% 100%, 0 100%); transform-origin: 50% 0;
+  background: linear-gradient(#fff6cf70, #fff6cf00 86%); clip-path: polygon(46% 0, 54% 0, 100% 100%, 0 100%); transform-origin: 50% 0;
 }
 .dark .ng-stage-beam { background: linear-gradient(#ffeaa866, #ffeaa800 86%); }
 .ng-stage-beam.is-left { left: 30%; animation: ng-sweep-left 9s ease-in-out infinite alternate; }
@@ -229,7 +231,7 @@ body:has(.medium-intro-stage.is-playing) .ng-scene *, body:has(.medium-intro-sta
 @keyframes ng-drop-in { from { opacity: 0; transform: translateY(-90px) rotate(-3deg); } }
 .ng-playbill {
   grid-area: bill; align-self: start; position: relative; padding: 24px 28px; border: 2px solid #d9a441; border-radius: 18px;
-  background: color-mix(in srgb, var(--ng-paper) 93%, transparent); color: var(--ng-ink); box-shadow: 0 14px 34px var(--ng-shadow);
+  background: color-mix(in srgb, var(--ng-paper) 97%, transparent); color: var(--ng-ink); box-shadow: 0 14px 34px var(--ng-shadow);
   animation: ng-rise-in 700ms 180ms cubic-bezier(.16, 1, .3, 1) both;
 }
 .ng-playbill::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: ${CORNERS}; background-size: 30px 30px; background-repeat: no-repeat; }
@@ -313,6 +315,7 @@ body:has(.medium-intro-stage.is-playing) .ng-scene *, body:has(.medium-intro-sta
 
 /* Topics are tickets */
 § .medium-topics { gap: 12px; padding: 28px 0 10px; justify-content: center; }
+§ .medium-topics a { --ng-ticket: var(--ng-ticket-plain); }
 § .medium-topics a, § :is(.medium-tag-link, .medium-category-link) {
   min-height: 44px; padding: 8px 22px; border: 0; border-radius: 0; color: var(--ng-ink); font-weight: 500; line-height: 1.6;
   background: radial-gradient(circle at 0 50%, transparent 7px, var(--ng-ticket, var(--ng-paper)) 7.6px) 0 0 / 51% 100% no-repeat, radial-gradient(circle at 100% 50%, transparent 7px, var(--ng-ticket, var(--ng-paper)) 7.6px) 100% 0 / 51% 100% no-repeat;
@@ -325,7 +328,7 @@ body:has(.medium-intro-stage.is-playing) .ng-scene *, body:has(.medium-intro-sta
 @media (hover: hover) { § :is(.medium-topics a, .medium-tag-link, .medium-category-link):hover { transform: translateY(-3px) rotate(-1.5deg); } }
 
 /* Headings that stand on the sky */
-§ .medium-list-heading { width: fit-content; max-width: 100%; margin: 34px auto 26px; padding: 14px 38px 16px; border-radius: 16px; text-align: center; background: linear-gradient(#6d2168, #4a1748); border: 2px solid #ffe39a; box-shadow: 0 0 0 4px #4a1748, 0 14px 30px var(--ng-shadow); }
+§ .medium-list-heading { width: fit-content; max-width: 100%; margin: 54px auto 26px; padding: 14px 38px 16px; border-radius: 16px; text-align: center; background: linear-gradient(#6d2168, #4a1748); border: 2px solid #ffe39a; box-shadow: 0 0 0 4px #4a1748, 0 14px 30px var(--ng-shadow); }
 § .medium-list-heading, § .medium-list-heading :is(p, h1, h1 span) { color: #fff3cf; }
 § .medium-list-heading h1 { font-size: clamp(26px, 4.4vw, 36px); }
 § .medium-list-heading h1 span { color: #ffd876; }
@@ -412,10 +415,11 @@ body:has(.medium-intro-stage.is-playing) .ng-scene *, body:has(.medium-intro-sta
 § #comment .tk-comment { margin-top: 12px; padding: 16px; border-radius: 14px; background: var(--ng-raise); }
 
 /* The archive is a castle: a tower for every year */
-§ .medium-archive-chart { height: 270px; margin: 0 0 30px; padding: 26px 30px 46px; gap: clamp(6px, 1.4vw, 18px); border-radius: 20px;
+§ .medium-archive-chart { height: 300px; margin: 0 0 30px; padding: 26px 30px 46px; gap: clamp(6px, 1.4vw, 18px); border-radius: 20px;
   background: linear-gradient(#0000 62%, #ffce5a33), linear-gradient(var(--ng-paper), var(--ng-paper)) padding-box, ${GOLD} border-box; background-clip: padding-box, padding-box, border-box; }
 § .medium-archive-chart > * { padding-top: 58px; }
-§ .medium-archive-chart b { z-index: 1; margin-bottom: 30px; font-weight: 700; }
+/* The number floats over the roof, so the tower keeps its true height. */
+§ .medium-archive-chart b { z-index: 1; height: 0; font-weight: 700; transform: translateY(-54px); }
 § .medium-archive-chart i { position: relative; min-height: 26px;
   background: linear-gradient(90deg, #ffffff26, transparent 40%, #00000026), radial-gradient(ellipse 5px 7px at 50% 50%, #ffe59b 96%, transparent) 50% 8px / 22px 26px, linear-gradient(#9a4f9c, #5b2a78); }
 § .medium-archive-chart i::before { content: ''; position: absolute; left: -4px; right: -4px; bottom: 100%; height: 26px; background: linear-gradient(#ff8fc0, #b13a7c); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
@@ -448,6 +452,7 @@ body:has(.medium-intro-stage.is-playing) .ng-scene *, body:has(.medium-intro-sta
 § .medium-search-panel .medium-taxonomy { margin: 0; padding: 26px 0 0; border: 0; background: none; box-shadow: none; }
 § .medium-search-panel .medium-taxonomy::before { content: none; }
 § .medium-tag-cloud { justify-content: center; align-items: center; gap: 12px; padding: 18px 0 4px; }
+§ .medium-tag-rest summary { width: fit-content; margin-inline: auto; }
 § .medium-not-found { margin: 60px auto; padding: 40px 34px 44px; text-align: center; }
 § .medium-not-found::after { content: ''; display: block; width: 72px; height: 72px; margin: 26px auto 0; background: url("${HEDGEHOG_URL}") center / contain no-repeat; animation: ng-bob 1.6s ease-in-out infinite alternate; }
 § .medium-not-found-actions { justify-content: center; }
@@ -491,20 +496,21 @@ body:has(§.medium-full-width) .ng-character-card { display: none; }
 }
 @media (max-width: 767px) {
   .ng-stage { display: block; width: calc(100% - 32px); min-height: 0; padding-top: 42px; }
-  .ng-stage-drape { width: 58px; bottom: auto; height: 430px; }
+  .ng-stage-drape { width: 62px; bottom: auto; height: 560px; border-bottom: 12px solid #d9a441; }
   .ng-hero-sign { width: min(330px, 100% - 20px); margin: 0 auto; padding: 24px 24px 18px; }
   .ng-hero-sign p { font-size: 12px; letter-spacing: .1em; }
   .ng-character-panel { width: min(320px, 82%); margin: 14px auto 0; }
   .ng-hero-art { margin-bottom: 0; }
   .ng-soujirou-face { left: -9%; bottom: 20%; width: 31%; }
   .ng-character-name { bottom: 13%; right: -4%; font-size: 13px; }
-  .ng-playbill { position: relative; z-index: 2; margin: -34px 0 58px; padding: 22px 24px; text-align: center; }
+  .ng-playbill { position: relative; z-index: 2; align-self: stretch; margin: -34px 0 58px; padding: 22px 24px; text-align: center; }
   .ng-save-data { justify-content: center; }
   .ng-stage { display: flex; flex-direction: column; }
   .ng-playbill { order: 3; }
   .ng-stage-beam { height: 640px; width: 230px; }
   .ng-stage-floor { height: 74px; }
   .ng-gallery ul { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+  § .medium-post::before { background-size: 22px 22px; }
   § .medium-nav-inner { min-height: 66px; }
   § #medium-navigation { top: 66px; background: #3c1250; }
   § .medium-nav-item > :is(a, button) { border-radius: 14px; }
@@ -522,7 +528,7 @@ body:has(§.medium-full-width) .ng-character-card { display: none; }
   § .medium-article-end { padding: 22px 16px; }
   § .medium-article-around { grid-template-columns: minmax(0, 1fr); }
   § .medium-article-around .medium-next-article { grid-column: 1; }
-  § .medium-archive-chart { height: 230px; padding: 20px 16px 42px; }
+  § .medium-archive-chart { height: 260px; padding: 20px 16px 42px; }
   § .medium-archive-chart i { background-size: auto, 16px 24px, auto; }
   § .medium-archive-group { padding: 24px 18px; }
   § .medium-archive-row { padding-inline: 2px; }
@@ -538,7 +544,7 @@ body:has(§.medium-full-width) .ng-character-card { display: none; }
 .ng-unlock-opening[data-stage='reveal'][data-show='skipped'] { animation: ng-show-exit 700ms both; }
 @keyframes ng-show-hold { 0%, 99% { opacity: 1; visibility: visible; } 100% { opacity: 0; visibility: hidden; } }
 @keyframes ng-show-exit { 0%, 99% { opacity: 1; visibility: visible; } 100% { opacity: 0; visibility: hidden; } }
-.ng-show-curtain { position: absolute; top: 0; bottom: 0; width: 51%; background: linear-gradient(#0000 55%, #1d0634b3), radial-gradient(ellipse at 50% 40%, #ff9ecb40, transparent 60%), ${VELVET}; border-bottom: 14px solid #d9a441; }
+.ng-show-curtain { position: absolute; top: 0; bottom: 0; width: 50%; background: linear-gradient(#0000 55%, #1d0634b3), radial-gradient(ellipse at 50% 40%, #ff9ecb40, transparent 60%), ${VELVET}; border-bottom: 14px solid #d9a441; }
 .ng-show-curtain.is-left { left: 0; transform-origin: 0 0; box-shadow: 8px 0 40px #1d0634; }
 .ng-show-curtain.is-right { right: 0; transform-origin: 100% 0; box-shadow: -8px 0 40px #1d0634; }
 [data-stage='cover'] .ng-show-curtain { animation: ng-curtain-close 660ms cubic-bezier(.3, .9, .3, 1) both; }
