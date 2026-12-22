@@ -303,7 +303,7 @@ export function spawnAt(run, x, y, kind, { boss = false, elite = false } = {}) {
     (boss
       ? intro
         ? 46
-        : 210 + pressure * 95
+        : 70 + pressure * 120
       : (2 + Math.floor(run.time / 26) + pressure) * foe.hp * (elite ? 5 : 1)) *
       endurance(run) *
       run.mods.foeHp
