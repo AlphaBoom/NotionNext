@@ -17,7 +17,10 @@ jest.mock('@/lib/config', () => ({ siteConfig: () => 'AlphaBoom' }))
 jest.mock('@/lib/global', () => ({
   GlobalContext: require('react').createContext()
 }))
-jest.mock('@/themes/medium/reward/components/RewardPlayground', () => () => null)
+jest.mock(
+  '@/themes/medium/reward/components/RewardPlayground',
+  () => () => null
+)
 jest.mock(
   '@/themes/medium/reward/components/RewardContextMenu',
   () =>

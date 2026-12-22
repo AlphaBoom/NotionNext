@@ -81,6 +81,22 @@ export const UPGRADES = [
     unlock: 3
   },
   {
+    id: 'roll',
+    name: '前滚翻',
+    detail: '翻滚冷却 -15%，翻滚伤害 +50%',
+    mark: '⟳',
+    max: 3,
+    unlock: 3
+  },
+  {
+    id: 'fury',
+    name: '起床气',
+    detail: '炸毛伤害 +35%，范围 +20',
+    mark: '✹',
+    max: 3,
+    unlock: 5
+  },
+  {
     id: 'frost',
     name: '霜刺',
     detail: '飞刺命中减速 2 秒，每级减速 +12%',
@@ -123,7 +139,7 @@ export const UPGRADES = [
   {
     id: 'leech',
     name: '野餐时间',
-    detail: '每击退 35 / 28 / 21 个敌人恢复 1 点生命',
+    detail: '每击退 35 / 28 / 21 个敌人恢复 1 点生命，至少隔 9 秒',
     mark: '♨',
     max: 3,
     unlock: 8
@@ -165,6 +181,16 @@ export const UPGRADES = [
     max: 1,
     unlock: 12,
     requires: { storm: 2, focus: 2 },
+    evolution: true
+  },
+  {
+    id: 'wheel',
+    name: '进化 · 刺轮',
+    detail: '每次翻滚向四周甩出 8 根飞刺',
+    mark: '✵',
+    max: 1,
+    unlock: 12,
+    requires: { roll: 2, power: 2 },
     evolution: true
   },
   {

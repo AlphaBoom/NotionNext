@@ -9,12 +9,13 @@ export default function AiSummary({ summary }) {
 }
 
 function SummaryPanel({ text }) {
-  const [expanded, setExpanded] = useState(true)
+  // Two lines are always readable; the full text opens on request.
+  const [expanded, setExpanded] = useState(false)
   const contentId = useId()
 
   useEffect(() => {
     try {
-      setExpanded(window.localStorage.getItem(COLLAPSED_KEY) !== 'true')
+      setExpanded(window.localStorage.getItem(COLLAPSED_KEY) === 'false')
     } catch {
       // The summary remains usable when browser storage is unavailable.
     }
@@ -40,13 +41,13 @@ function SummaryPanel({ text }) {
         onClick={toggle}>
         <span className='medium-ai-summary-title'>AI 摘要</span>
         <span className='medium-ai-summary-action'>
-          {expanded ? '收起' : '展开'}
+          {expanded ? '收起' : '展开全文'}
           <svg width='14' height='14' viewBox='0 0 24 24' fill='none' aria-hidden='true'>
             <path d='m6 9 6 6 6-6' stroke='currentColor' strokeWidth='1.5' strokeLinecap='round' strokeLinejoin='round' />
           </svg>
         </span>
       </button>
-      <div id={contentId} className='medium-ai-summary-content' hidden={!expanded}>
+      <div id={contentId} className={`medium-ai-summary-content${expanded ? '' : ' is-clamped'}`}>
         <p>{text}</p>
       </div>
     </section>

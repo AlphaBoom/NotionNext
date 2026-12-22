@@ -1,14 +1,20 @@
-import { memo, useEffect, useId, useRef, useState } from 'react'
-import { HEDGEHOG, HEDGEHOG_COLORS } from '../lib/hedgehogSprite'
+import { useEffect, useRef, useState } from 'react'
 import {
+  comboFactor,
+  compact,
   createRunner,
-  gateLabel,
+  jumpRunner,
   moveRunner,
-  PLAYER_LINE,
+  ROUTES,
+  RUSH_BOSSES,
+  STAGES,
+  startFever,
   stepRunner,
   swipeLane,
   RUN_SECONDS
 } from '../lib/hedgehogRunner'
+import { createRushRenderer } from '../lib/runnerCanvas'
+import { createAudio, soundEnabled } from '../lib/gameAudio'
 import {
   RUNNER_UPGRADES,
   RUNNER_EVOLUTIONS,
@@ -20,45 +26,66 @@ import {
   rerollRunner
 } from '../lib/runnerUpgrades'
 import { useVictoryReveal } from '../lib/useVictoryReveal'
+import {
+  formatSeconds,
+  readRecords,
+  saveRecord,
+  saveTrophies
+} from '../lib/gameRecords'
 
-const Sprite = memo(function Sprite({ id }) {
-  return (
-    <symbol id={id} viewBox='0 0 16 16'>
-      {HEDGEHOG.flatMap((row, y) =>
-        [...row].map((pixel, x) =>
-          HEDGEHOG_COLORS[pixel] ? (
-            <rect
-              key={`${x}-${y}`}
-              x={x}
-              y={y}
-              width='1'
-              height='1'
-              fill={HEDGEHOG_COLORS[pixel]}
-            />
-          ) : null
-        )
-      )}
-    </symbol>
-  )
-})
-
-const snapshot = run => ({
-  ...run,
-  upgrades: { ...run.upgrades },
-  slots: runnerSlots(run),
-  choiceLevel: runnerChoiceLevel(run),
-  canReroll: canRerollRunner(run),
-  warnings: run.warnings.map(warning => ({ ...warning })),
-  items: run.items.map(item => ({ ...item })),
-  shots: run.shots.map(shot => ({ ...shot })),
-  effects: run.effects.map(effect => ({ ...effect }))
-})
+// Only what the page itself shows; the road is drawn straight from the run.
+const snapshot = run => {
+  const boss = run.items.find(item => item.type === 'boss' && !item.dead)
+  return {
+    phase: run.phase,
+    mode: run.mode,
+    time: run.time,
+    lane: run.lane,
+    lanes: run.lanes,
+    hp: run.hp,
+    maxHp: run.maxHp,
+    shield: run.shield,
+    power: run.power,
+    kills: run.kills,
+    score: run.score,
+    bosses: run.bosses,
+    felled: [...run.felled],
+    level: run.level,
+    xp: run.xp,
+    nextXp: run.nextXp,
+    stage: run.stage,
+    route: run.route,
+    fuel: Math.floor(run.fuel),
+    fever: run.fever > 0,
+    combo: run.combo,
+    comboBest: run.comboBest,
+    factor: comboFactor(run),
+    toast: run.toast && { ...run.toast },
+    boss: boss && {
+      name: RUSH_BOSSES.find(b => b.type === boss.boss)?.name || '首领',
+      health: Math.max(0, boss.hp / boss.maxHp)
+    },
+    pendingUpgrades: run.pendingUpgrades,
+    choices: run.choices,
+    rerolls: run.rerolls,
+    upgrades: { ...run.upgrades },
+    slots: runnerSlots(run),
+    choiceLevel: runnerChoiceLevel(run),
+    canReroll: canRerollRunner(run)
+  }
+}
 const clock = seconds =>
   `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`
 
-export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
+export default function SecretRunner({
+  onClose,
+  onVictory,
+  onSwitch,
+  unlocked = false
+}) {
   const panel = useRef(null),
     board = useRef(null),
+    canvas = useRef(null),
     actions = useRef(null),
     build = useRef(null),
     gesture = useRef(null)
@@ -67,9 +94,24 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
   close.current = onClose
   challenge.current = unlocked
   const [hud, setHud] = useState(() =>
-    createRunner(unlocked ? 'endless' : 'intro')
+    snapshot(createRunner(unlocked ? 'endless' : 'intro'))
   )
+  const [sound, setSound] = useState(true)
   const [choiceReady, setChoiceReady] = useState(false)
+  const [best, setBest] = useState(null)
+  const [improved, setImproved] = useState(false)
+  useEffect(() => {
+    if (hud.phase === 'lost' && hud.mode === 'endless')
+      setImproved(saveRecord('rush', { score: hud.score, seconds: hud.time }))
+    if (['ready', 'lost'].includes(hud.phase)) setBest(readRecords().rush)
+    // Only the moment a run starts or ends matters, not every frame.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hud.phase])
+  useEffect(() => {
+    if (hud.felled.length) saveTrophies(hud.felled)
+    // One boss at a time is enough; the list itself is rebuilt every frame.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hud.felled.length])
   useEffect(() => {
     setChoiceReady(false)
     if (hud.phase !== 'upgrade') return
@@ -83,7 +125,6 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
         ?.focus({ preventScroll: true })
   }, [choiceReady])
   const reward = useVictoryReveal(hud.phase, onVictory, () => close.current())
-  const spriteId = `runner-${useId().replace(/:/g, '')}`
 
   useEffect(() => {
     let run = createRunner(challenge.current ? 'endless' : 'intro')
@@ -95,6 +136,21 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
       lastDecision = -Infinity,
       decisionAfter = 0,
       choiceSignature = ''
+    const renderer = createRushRenderer(canvas.current)
+    const audio = createAudio('rush')
+    const motion = window.matchMedia?.('(prefers-reduced-motion: reduce)')
+    setSound(soundEnabled())
+    const draw = (elapsed = 0) => renderer?.draw(run, elapsed, motion?.matches)
+    const resize = () => {
+      const rect = canvas.current.getBoundingClientRect()
+      renderer?.resize(rect.width, rect.height)
+      draw()
+    }
+    const listen = () => {
+      if (!run.cues?.length) return
+      audio.play(run.cues)
+      run.cues.length = 0
+    }
     const sync = () => {
       const signature =
         run.phase === 'upgrade'
@@ -110,6 +166,7 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
       frame = 0
       previous = 0
       gesture.current = null
+      audio.stop()
     }
     const pause = () => {
       gesture.current = null
@@ -117,14 +174,22 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
       run.phase = 'paused'
       stop()
       sync()
+      draw()
     }
     const tick = now => {
       frame = 0
       if (run.phase !== 'playing') return
-      // A small SVG scene at 30 fps; neither game runs on the homepage itself.
-      if (!lastPaint || now - lastPaint >= 1000 / 30) {
-        stepRunner(run, previous ? (now - previous) / 1000 : 1 / 30)
-        previous = lastPaint = now
+      const elapsed = previous ? (now - previous) / 1000 : 1 / 30
+      previous = now
+      stepRunner(run, elapsed)
+      listen()
+      draw(Math.min(0.1, elapsed))
+      // The road redraws every frame; the words around it need far less.
+      if (!lastPaint || now - lastPaint >= 100 || run.phase !== 'playing') {
+        lastPaint = now
+        audio.setHeat(
+          run.fever > 0 || run.items.some(e => e.type === 'boss') ? 1 : 0
+        )
         sync()
       }
       if (run.phase === 'playing') frame = requestAnimationFrame(tick)
@@ -140,12 +205,20 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
       activeWindow = true
       if (build.current) build.current.open = false
       run.phase = 'playing'
+      audio.start()
+      // The start button is about to disappear; keep the keys on the game.
+      panel.current?.focus({ preventScroll: true })
       previous = lastPaint = 0
       sync()
       if (!frame) frame = requestAnimationFrame(tick)
     }
     const move = lane => {
       moveRunner(run, lane)
+      sync()
+    }
+    const act = action => {
+      if (!action(run)) return
+      listen()
       sync()
     }
     const choose = id => {
@@ -163,6 +236,8 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
           run.phase = 'paused'
         else {
           previous = lastPaint = 0
+          audio.start()
+          panel.current?.focus({ preventScroll: true })
           frame = requestAnimationFrame(tick)
         }
       }
@@ -215,7 +290,25 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
         }
         return
       }
-      if (['ArrowLeft', 'ArrowRight', 'a', 'd'].includes(event.key)) {
+      if (
+        event.key === ' ' &&
+        run.phase !== 'playing' &&
+        !event.target.closest?.('button, summary')
+      ) {
+        event.preventDefault()
+      } else if (
+        [' ', 'ArrowUp', 'w'].includes(event.key) &&
+        run.phase === 'playing'
+      ) {
+        event.preventDefault()
+        if (!event.repeat) act(jumpRunner)
+      } else if (
+        ['ArrowDown', 's'].includes(event.key) &&
+        run.phase === 'playing'
+      ) {
+        event.preventDefault()
+        if (!event.repeat) act(startFever)
+      } else if (['ArrowLeft', 'ArrowRight', 'a', 'd'].includes(event.key)) {
         event.preventDefault()
         move(run.lane + (['ArrowLeft', 'a'].includes(event.key) ? -1 : 1))
       } else if (event.key.toLowerCase() === 'p' && !event.repeat) {
@@ -228,6 +321,10 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
       start,
       pause,
       move,
+      step: direction => move(run.lane + direction),
+      jump: () => act(jumpRunner),
+      fever: () => act(startFever),
+      sound: () => setSound(audio.toggle()),
       choose,
       reroll,
       restart: () => {
@@ -252,11 +349,17 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
       { threshold: [0, 0.6] }
     )
     observer.observe(board.current)
+    const sizing =
+      typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(resize)
+    sizing?.observe(canvas.current)
+    resize()
     sync()
     return () => {
       stop()
+      audio.close()
       actions.current = null
       observer.disconnect()
+      sizing?.disconnect()
       root.removeEventListener('keydown', onKey)
       window.removeEventListener('keydown', onEscape, true)
       window.removeEventListener('blur', onBlur)
@@ -292,10 +395,25 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
     if (!start.axis && Math.max(Math.abs(dx), Math.abs(dy)) >= 12) {
       start.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y'
     }
-    if (start.axis === 'y') return
+    if (start.axis === 'y') {
+      // Up jumps, down sprints. One flick, one move; sideways drift is ignored.
+      if (!start.done && Math.abs(dy) >= 26) {
+        start.done = true
+        if (dy < 0) actions.current?.jump()
+        else actions.current?.fever()
+      }
+      return
+    }
     if (start.axis === 'x' && Math.abs(dx) >= 22) {
       if (event.cancelable) event.preventDefault()
-      actions.current?.move(swipeLane(start.lane, dx, start.rect.width))
+      actions.current?.move(
+        swipeLane(start.lane, dx, start.rect.width, hud.lanes)
+      )
+      // Keep dragging the same way to cross a second lane.
+      if (Math.abs(dx) >= Math.max(74, start.rect.width * 0.24)) {
+        start.lane = swipeLane(start.lane, dx, start.rect.width, hud.lanes)
+        start.x = event.clientX
+      }
     }
   }
   function pointerUp(event) {
@@ -306,7 +424,9 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
       Math.hypot(event.clientX - start.x, event.clientY - start.y) < 16
     ) {
       actions.current?.move(
-        Math.floor((event.clientX - start.rect.left) / (start.rect.width / 2))
+        Math.floor(
+          (event.clientX - start.rect.left) / (start.rect.width / hud.lanes)
+        )
       )
     }
     gesture.current = null
@@ -318,17 +438,11 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
 
   const playing = hud.phase === 'playing'
   const upgrade = hud.phase === 'upgrade'
-  const enemyName = type =>
-    ({ armored: '重甲', charger: '冲锋', elite: '精英', boss: '首领' })[type]
-  const number = value =>
-    value >= 1000000
-      ? `${(value / 1000000).toFixed(1)}m`
-      : value >= 10000
-        ? `${(value / 1000).toFixed(1)}k`
-        : String(Math.ceil(value))
+  const place = ['左', hud.lanes > 2 ? '中间' : '右', '右'][hud.lane]
   return (
     <div
       ref={panel}
+      tabIndex={-1}
       className='medium-runner'
       data-phase={hud.phase}
       data-mode={hud.mode}
@@ -340,6 +454,14 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
         <small>
           {hud.mode === 'intro' ? `${RUN_SECONDS} SECOND RUN` : 'ENDLESS RUSH'}
         </small>
+        <button
+          type='button'
+          className='runner-sound'
+          aria-pressed={sound}
+          onClick={() => actions.current?.sound()}
+        >
+          声音{sound ? '开' : '关'}
+        </button>
       </div>
       <div className='runner-hud' aria-label='跑道战斗状态'>
         <div>
@@ -371,11 +493,11 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
       </div>
       <div className='runner-power' aria-label={`当前火力 ${hud.power}`}>
         <span>
-          火力 <b>{hud.power}</b>
+          火力 <b>{compact(hud.power)}</b>
         </span>
         <small>
           {hud.mode === 'endless'
-            ? `第 ${hud.wave} 波 · ${hud.score} 分`
+            ? `${STAGES[hud.stage % STAGES.length].name} · ${hud.score} 分`
             : '自动射击'}
         </small>
       </div>
@@ -402,294 +524,38 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
         onPointerCancel={cancelGesture}
         onLostPointerCapture={cancelGesture}
       >
-        <svg
+        <canvas
+          ref={canvas}
           className='runner-scene'
-          viewBox='0 0 300 360'
-          preserveAspectRatio='none'
           role='img'
-          aria-label={`刺猬在${['左', '右'][hud.lane]}跑道，火力 ${hud.power}，自动射击前方怪物`}
-        >
-          <defs>
-            <Sprite id={spriteId} />
-          </defs>
-          <rect width='300' height='360' fill='#17342f' />
-          {[0, 1].map(lane => (
-            <g key={lane}>
-              <rect
-                x={lane * 150 + 5}
-                y='0'
-                width='140'
-                height='360'
-                fill={lane === hud.lane ? '#284b40' : '#203e37'}
-              />
-              {[0, 1, 2, 3, 4, 5].map(i => (
-                <path
-                  key={i}
-                  d={`M ${lane * 150 + 68} ${((i * 72 + hud.time * 60) % 410) - 30} l 7 -7 l 7 7`}
-                  fill='none'
-                  stroke='#cfdfa431'
-                  strokeWidth='2'
-                />
-              ))}
-            </g>
-          ))}
-          <path d='M150 0V360' stroke='#d8e9ad44' strokeDasharray='10 14' />
-          {hud.warnings.map(warning => (
-            <g key={warning.id}>
-              <rect
-                x={warning.lane * 150 + 5}
-                width='140'
-                height='360'
-                fill={warning.fired ? '#ffb36b99' : '#dd456b33'}
-                stroke='#ffb6a0'
-                strokeWidth='3'
-                strokeDasharray='8 5'
-              />
-              <text
-                x={75 + warning.lane * 150}
-                y='244'
-                textAnchor='middle'
-                fill='#ffe0b5'
-                fontSize='17'
-                fontWeight='800'
-              >
-                {warning.fired
-                  ? '轰！'
-                  : `快换道 ${Math.max(0, warning.life).toFixed(1)}`}
-              </text>
-            </g>
-          ))}
-          {hud.shots.map(shot => (
-            <g
-              key={shot.id}
-              transform={`translate(${75 + shot.lane * 150} ${shot.y * 360})`}
-            >
-              {(shot.power < 4
-                ? [0]
-                : shot.power < 16
-                  ? [-5, 5]
-                  : [-9, 0, 9]
-              ).map(x => (
-                <path
-                  key={x}
-                  d={`M${x} 9v-15`}
-                  stroke={shot.critical ? '#f9b0ff' : '#ffe6a5'}
-                  strokeWidth='3'
-                  strokeLinecap='round'
-                />
-              ))}
-            </g>
-          ))}
-          {hud.items.map(item => (
-            <g
-              key={item.id}
-              transform={`translate(${75 + item.lane * 150} ${item.y * 360})`}
-            >
-              {item.kind === 'gate' ? (
-                <g>
-                  <rect
-                    x='-65'
-                    y='-27'
-                    width='130'
-                    height='54'
-                    rx='7'
-                    fill={
-                      item.value < 0
-                        ? '#802f50ee'
-                        : item.operation === 'multiply'
-                          ? '#5d459aee'
-                          : '#236e64ee'
-                    }
-                    stroke={
-                      item.value < 0
-                        ? '#ffa5b9'
-                        : item.operation === 'multiply'
-                          ? '#d3b2ff'
-                          : '#9bf2d5'
-                    }
-                    strokeWidth='2'
-                  />
-                  <path
-                    d='M-62 34V-34 M62 34V-34'
-                    stroke='#e8ffe4'
-                    strokeWidth='4'
-                  />
-                  <text
-                    y='9'
-                    textAnchor='middle'
-                    fill='#fff9e2'
-                    fontSize='28'
-                    fontWeight='800'
-                    fontFamily='monospace'
-                  >
-                    {gateLabel(item)}
-                  </text>
-                </g>
-              ) : (
-                <g transform={item.type === 'boss' ? 'scale(1.25)' : undefined}>
-                  {enemyName(item.type) && (
-                    <text
-                      y='-46'
-                      textAnchor='middle'
-                      fill={item.type === 'boss' ? '#ffd89d' : '#f8cedc'}
-                      fontSize='13'
-                      fontWeight='700'
-                    >
-                      {enemyName(item.type)}
-                    </text>
-                  )}
-                  {item.charge === 'warning' && (
-                    <g>
-                      <path
-                        d='M-30 32V115 M30 32V115'
-                        stroke='#ffc184'
-                        strokeWidth='3'
-                        strokeDasharray='7 5'
-                      />
-                      <text
-                        y='66'
-                        textAnchor='middle'
-                        fill='#ffe0b5'
-                        fontSize='14'
-                      >
-                        即将冲锋
-                      </text>
-                    </g>
-                  )}
-                  {item.slow > 0 && (
-                    <circle
-                      r='35'
-                      fill='none'
-                      stroke='#8de4fa'
-                      strokeWidth='2'
-                    />
-                  )}
-                  <ellipse cy='27' rx='29' ry='6' fill='#061d2566' />
-                  <path
-                    d={
-                      item.heavy
-                        ? 'M-28 19 -32-7 -22-10 -26-26 -10-20 0-29 10-20 26-26 22-10 32-7 28 19 17 27 -17 27Z'
-                        : 'M-22 18 -25-9 -14-14 -17-23 -3-16 9-23 13-13 25-7 22 18 12 23 -13 23Z'
-                    }
-                    fill={
-                      item.hit > 0
-                        ? '#fff4d4'
-                        : item.type === 'boss'
-                          ? '#94542f'
-                          : item.heavy
-                            ? '#874165'
-                            : '#666092'
-                    }
-                    stroke='#e8a5b7'
-                    strokeWidth='2'
-                  />
-                  <path
-                    d='M-13-6 -5-3 M5-3 13-6'
-                    stroke='#fff0be'
-                    strokeWidth='4'
-                  />
-                  <text
-                    y='17'
-                    textAnchor='middle'
-                    fill={item.hit > 0 ? '#392a50' : '#fff9e2'}
-                    fontSize='14'
-                    fontWeight='800'
-                    fontFamily='monospace'
-                  >
-                    {number(item.hp)}
-                  </text>
-                  <rect
-                    x='-26'
-                    y='-39'
-                    width='52'
-                    height='4'
-                    rx='2'
-                    fill='#161d2c'
-                  />
-                  <rect
-                    x='-26'
-                    y='-39'
-                    width={(52 * item.hp) / item.maxHp}
-                    height='4'
-                    rx='2'
-                    fill='#f0a4b8'
-                  />
-                </g>
-              )}
-            </g>
-          ))}
-          <g
-            className='runner-player'
-            style={{
-              transform: `translate(${75 + hud.lane * 150}px, ${PLAYER_LINE * 360}px)`
-            }}
-            opacity={hud.invincible > 0 ? 0.55 : 1}
-          >
-            {hud.shield && (
-              <circle r='32' fill='none' stroke='#a2e9ef' strokeWidth='3' />
+          aria-label={`刺猬在${place}跑道，火力 ${hud.power}，自动射击前方怪物`}
+        />
+        {playing && (
+          <div className='runner-notes'>
+            {hud.boss && (
+              <div className='runner-boss'>
+                <b>{hud.boss.name}</b>
+                <i>
+                  <span style={{ width: `${hud.boss.health * 100}%` }} />
+                </i>
+              </div>
             )}
-            <ellipse
-              cy='21'
-              rx='30'
-              ry='10'
-              fill='#b8f1b325'
-              stroke='#b4e6bb66'
-            />
-            <use
-              href={`#${spriteId}`}
-              x='-25'
-              y='-25'
-              width='50'
-              height='50'
-              style={{ imageRendering: 'pixelated' }}
-            />
-            <rect
-              x='-27'
-              y='27'
-              width='54'
-              height='20'
-              rx='10'
-              fill='#e9d5a4'
-            />
-            <text
-              y='41'
-              textAnchor='middle'
-              fill='#203c31'
-              fontSize='13'
-              fontWeight='800'
-              fontFamily='monospace'
-            >
-              {hud.power}
-            </text>
-          </g>
-          {hud.effects.map(effect => (
-            <g
-              key={effect.id}
-              transform={`translate(${75 + effect.lane * 150} ${(effect.y - (0.8 - effect.life) * 0.1) * 360})`}
-              opacity={Math.min(1, effect.life * 2.5)}
-            >
-              <circle
-                r={8 + (0.8 - effect.life) * 38}
-                fill='none'
-                stroke={effect.kind === 'loss' ? '#ff99ad' : '#d1edac'}
-                strokeWidth='2'
-                opacity='.5'
-              />
-              <text
-                textAnchor='middle'
-                fill={effect.kind === 'loss' ? '#ffb5c7' : '#fff2b4'}
-                stroke='#17342f'
-                strokeWidth='3'
-                paintOrder='stroke'
-                fontSize={effect.kind === 'kill' ? 14 : 17}
-                fontFamily='monospace'
-                fontWeight='800'
-              >
-                {effect.label}
-              </text>
-            </g>
-          ))}
-        </svg>
+            {hud.toast && (
+              <p className='runner-toast' data-tone={hud.toast.tone}>
+                <b>{hud.toast.title}</b> {hud.toast.detail}
+              </p>
+            )}
+          </div>
+        )}
+        {playing && hud.combo >= 5 && (
+          <p className='runner-combo' aria-hidden='true'>
+            <b>{hud.combo}</b>
+            <span>
+              连击{hud.factor > 1 && ` ×${hud.factor}`}
+              {hud.route === 'risk' && ` · ${ROUTES.risk.name}×2`}
+            </span>
+          </p>
+        )}
         {hud.mode === 'intro' && (
           <progress
             className='runner-progress'
@@ -764,20 +630,32 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
                     : '这次，冲多远？'}
                 </h3>
                 <p>
-                  点按跑道，或左右滑动换道。
-                  <br />
-                  穿过 +2、×2 门强化飞刺，自动射击怪物。
+                  左右滑动换道，上滑跳过矮刺丛。
                   <br />
                   {hud.mode === 'intro'
-                    ? '躲开没打倒的怪物，别被撞到。'
-                    : '击退升级三选一，组合能力迎战首领。'}
+                    ? '对着数字门连射，门上的数会往上涨。'
+                    : '光点攒满后下滑狂奔，撞开一切。'}
+                  <br />
+                  {hud.mode === 'intro'
+                    ? '跑满 30 秒就算过关。'
+                    : '连击越高分越多，每段路尽头有首领。'}
                 </p>
+                {hud.mode === 'endless' && best?.score > 0 && (
+                  <p className='runner-best'>
+                    最好成绩 {best.score} 分 · {formatSeconds(best.seconds)}
+                  </p>
+                )}
                 <button
                   className='runner-primary'
                   onClick={() => actions.current?.start()}
                 >
                   开跑 ↗
                 </button>
+                {onSwitch && (
+                  <button className='runner-return' onClick={onSwitch}>
+                    换成夜行游戏「棘夜」
+                  </button>
+                )}
               </>
             )}
             {hud.phase === 'paused' && (
@@ -802,8 +680,14 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
                     : '差一点，再来。'}
                 </h3>
                 <p>
-                  坚持 {clock(hud.time)} · 击退 {hud.kills} 只怪物
+                  坚持 {clock(hud.time)} · 击退 {hud.kills} 只怪物 · 最高连击{' '}
+                  {hud.comboBest}
                 </p>
+                {hud.mode === 'endless' && best?.score > 0 && (
+                  <p className='runner-best'>
+                    {improved ? '新的最好成绩！' : `最好成绩 ${best.score} 分`}
+                  </p>
+                )}
                 {hud.mode === 'endless' && (
                   <div className='runner-results' aria-label='本局成绩'>
                     <div>
@@ -860,18 +744,44 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
         )}
       </div>
       <div className='runner-controls' aria-label='选择跑道'>
-        {['左边', '右边'].map((label, lane) => (
-          <button
-            key={label}
-            type='button'
-            aria-label={`移到${label}跑道`}
-            aria-pressed={hud.lane === lane}
-            disabled={!playing}
-            onClick={() => actions.current?.move(lane)}
-          >
-            {['←', '→'][lane]} <span>{label}</span>
-          </button>
-        ))}
+        <button
+          type='button'
+          aria-label='移到左边跑道'
+          disabled={!playing}
+          onPointerDown={event => event.preventDefault()}
+          onClick={() => actions.current?.step(-1)}
+        >
+          ←
+        </button>
+        <button
+          type='button'
+          disabled={!playing}
+          onPointerDown={event => event.preventDefault()}
+          onClick={() => actions.current?.jump()}
+        >
+          跳
+        </button>
+        <button
+          type='button'
+          className='runner-fever'
+          data-ready={hud.fuel >= 100 || undefined}
+          data-active={hud.fever || undefined}
+          style={{ '--fuel': `${hud.fever ? 100 : hud.fuel}%` }}
+          disabled={!playing}
+          onPointerDown={event => event.preventDefault()}
+          onClick={() => actions.current?.fever()}
+        >
+          狂奔 <small>{hud.fever ? '冲！' : `${hud.fuel}%`}</small>
+        </button>
+        <button
+          type='button'
+          aria-label='移到右边跑道'
+          disabled={!playing}
+          onPointerDown={event => event.preventDefault()}
+          onClick={() => actions.current?.step(1)}
+        >
+          →
+        </button>
       </div>
       {hud.mode === 'endless' && (
         <details
@@ -926,8 +836,8 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
       )}
       <p className='runner-hint'>
         {hud.mode === 'intro'
-          ? '左右选门 · 飞刺自动发射'
-          : '击退升级 · 六槽构筑 · 红色预警及时换道'}
+          ? '左右滑换道 · 上滑跳 · 飞刺自动发射'
+          : '左右滑换道 · 上滑跳 · 下滑狂奔 · 踩小怪的头能连跳'}
       </p>
       <style jsx>{`
         .medium-runner {
@@ -935,10 +845,11 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
           max-width: 480px;
           margin: auto;
           padding: 12px;
-          color: #e9efd4;
-          background: #172e2a;
-          border: 1px solid #84987b;
-          border-radius: 18px;
+          color: #f2f6ff;
+          background: #0f1f4d;
+          outline: none;
+          border: 1px solid #4a66ad;
+          border-radius: 4px;
           font-family: 'Noto Sans SC', sans-serif;
         }
         .runner-heading {
@@ -954,22 +865,27 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
         }
         .runner-heading h2 span {
           display: block;
-          color: #b7ccad;
+          color: #b4c2ec;
           font: 12px monospace;
-          letter-spacing: 0.1em;
+          letter-spacing: 0.04em;
         }
         .runner-heading > small {
           font: 12px monospace;
-          color: #ceb883;
+          color: #ffb3a8;
         }
         .runner-board {
           position: relative;
           overflow: hidden;
-          height: clamp(280px, 48svh, 440px);
-          border: 1px solid #91a18355;
-          border-radius: 12px;
+          height: clamp(320px, 54svh, 560px);
+          border: 1px solid #6f8bd655;
+          border-radius: 3px;
           touch-action: pan-y;
           user-select: none;
+          -webkit-user-select: none;
+        }
+        /* Vertical flicks belong to the game only while it is running. */
+        [data-phase='playing'] .runner-board {
+          touch-action: none;
         }
         .runner-scene {
           display: block;
@@ -977,8 +893,71 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
           height: 100%;
           pointer-events: none;
         }
-        .runner-player {
-          transition: transform 80ms ease-out;
+        .runner-notes {
+          position: absolute;
+          inset: 10px 10px auto;
+          display: grid;
+          justify-items: center;
+          gap: 8px;
+          pointer-events: none;
+        }
+        .runner-boss {
+          width: min(280px, 100%);
+          padding: 5px 10px 8px;
+          background: #14224fe8;
+          color: #ffffff;
+          font-size: 13px;
+          text-align: center;
+        }
+        .runner-boss i {
+          display: block;
+          height: 7px;
+          margin-top: 4px;
+          background: #3a4a86;
+        }
+        .runner-boss i span {
+          display: block;
+          height: 100%;
+          background: #ff6a5e;
+        }
+        .runner-toast {
+          padding: 5px 12px;
+          background: #ffffff;
+          border-left: 4px solid #2145a8;
+          color: #14224f;
+          font-size: 14px;
+          line-height: 1.5;
+        }
+        .runner-toast[data-tone='danger'] {
+          border-color: #cf2e26;
+        }
+        .runner-toast[data-tone='gain'] {
+          border-color: #f0a51e;
+        }
+        .runner-combo {
+          position: absolute;
+          right: 10px;
+          bottom: 12px;
+          padding: 3px 9px;
+          background: #14224fd9;
+          color: #ffffff;
+          text-align: right;
+          pointer-events: none;
+        }
+        .runner-combo b {
+          display: block;
+          color: #ffd45e;
+          font: 700 22px/1.1 monospace;
+        }
+        .runner-combo span {
+          font-size: 13px;
+        }
+        .runner-sound {
+          min-height: 36px;
+          padding: 4px 10px;
+          border: 1px solid #6f8bd666;
+          color: #c9d8ff;
+          font-size: 13px;
         }
         .runner-hud {
           position: relative;
@@ -988,20 +967,20 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
           gap: 4px;
           min-height: 53px;
           padding: 3px 5px 3px 10px;
-          background: #102720ed;
-          border-bottom: 1px solid #c8d4a944;
+          background: #0a1533ed;
+          border-bottom: 1px solid #9db7ff44;
         }
         .runner-hud > div:first-child {
           min-width: 58px;
         }
         .runner-hud strong {
-          color: #f5c49f;
+          color: #ffb3a8;
           font: 700 14px monospace;
         }
         .runner-hud small {
           display: block;
-          font-size: 12px;
-          color: #c1d2ad;
+          font-size: 13px;
+          color: #b4c2ec;
         }
         .runner-time {
           flex: 1;
@@ -1016,11 +995,11 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
           flex: 0 0 44px;
           width: 44px;
           height: 44px;
-          color: #e9efd4;
-          border: 1px solid #c3d0a655;
+          color: #f2f6ff;
+          border: 1px solid #9db7ff55;
           border-radius: 9px;
           font-size: 22px;
-          background: #294237;
+          background: #233b85;
         }
         .runner-hud button:disabled {
           opacity: 0.35;
@@ -1031,18 +1010,18 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
           align-items: center;
           justify-content: space-between;
           padding: 4px 12px;
-          background: #102720ed;
-          border-bottom: 1px solid #c8d4a933;
-          font: 11px monospace;
-          color: #c5d7af;
+          background: #0a1533ed;
+          border-bottom: 1px solid #9db7ff33;
+          font: 13px monospace;
+          color: #b4c2ec;
           pointer-events: none;
         }
         .runner-power b {
-          color: #ffe2a0;
+          color: #ffffff;
           font-size: 16px;
         }
         .runner-power small {
-          font-size: 12px;
+          font-size: 13px;
         }
         .runner-progress {
           position: absolute;
@@ -1052,17 +1031,17 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
           height: 4px;
           border: 0;
           appearance: none;
-          background: #1d332e;
-          color: #e8c283;
+          background: #20305f;
+          color: #ff7f72;
         }
         .runner-progress::-webkit-progress-bar {
-          background: #1d332e;
+          background: #20305f;
         }
         .runner-progress::-webkit-progress-value {
-          background: #e8c283;
+          background: #ff7f72;
         }
         .runner-progress::-moz-progress-bar {
-          background: #e8c283;
+          background: #ff7f72;
         }
         .runner-overlay {
           position: absolute;
@@ -1073,7 +1052,7 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
           flex-direction: column;
           padding: 16px;
           text-align: center;
-          background: #152d26ed;
+          background: #0c1840ed;
           overflow-y: auto;
         }
         .runner-overlay > * {
@@ -1086,64 +1065,81 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
         }
         .runner-eyebrow {
           font: 12px monospace;
-          color: #dac493;
-          letter-spacing: 0.14em;
+          color: #ffb3a8;
+          letter-spacing: 0.04em;
         }
         .runner-overlay h3 {
           font-size: clamp(18px, 5vw, 24px);
           font-weight: 700;
           margin: 10px 0;
-          color: #f4ecd1;
+          color: #ffffff;
         }
         .runner-overlay p {
           margin: 0 0 12px;
           font-size: 14px;
           line-height: 1.9;
-          color: #c8d6b9;
+          color: #c9d8ff;
+        }
+        .runner-overlay .runner-best {
+          color: #ffb3a8;
+          font-weight: 700;
         }
         .runner-primary {
           min-height: 46px;
           padding: 10px 24px;
           border-radius: 9px;
-          color: #263b2f;
-          background: #ecd5a2;
+          color: #ffffff;
+          background: #cf2e26;
           font-size: 14px;
           font-weight: 700;
         }
         .runner-return {
           min-height: 44px;
           padding: 10px 22px;
-          color: #c8d6b9;
-          font-size: 12px;
+          color: #c9d8ff;
+          font-size: 13px;
           text-decoration: underline;
           text-underline-offset: 4px;
         }
         .runner-countdown {
           display: block;
           font: 700 38px monospace;
-          color: #ecd5a2;
+          color: #ffffff;
         }
         .runner-controls {
           display: grid;
-          grid-template-columns: repeat(2, minmax(0, 1fr));
+          grid-template-columns: 1fr 1fr 1.35fr 1fr;
           gap: 8px;
           margin-top: 10px;
         }
         .runner-controls button {
-          min-height: 48px;
-          border: 1px solid #8a9a7666;
+          min-height: 58px;
+          border: 1px solid #6f8bd666;
           border-radius: 10px;
           font-size: 20px;
-          color: #dbe5c4;
-          background: #263f34;
+          color: #e6ecff;
+          background: #1f3680;
           touch-action: manipulation;
         }
-        .runner-controls button[aria-pressed='true'] {
-          background: #d8c99b;
-          color: #213b2e;
+        .runner-controls button:active {
+          background: #3c5cc0;
         }
-        .runner-controls span {
-          font-size: 14px;
+        .runner-controls .runner-fever {
+          font-size: 16px;
+          background: linear-gradient(
+            to right,
+            #7a5410 var(--fuel),
+            #1f3680 var(--fuel)
+          );
+        }
+        .runner-controls .runner-fever small {
+          display: block;
+          font-size: 13px;
+        }
+        .runner-controls .runner-fever[data-ready],
+        .runner-controls .runner-fever[data-active] {
+          color: #14224f;
+          background: #ffd45e;
         }
         .runner-controls button:disabled {
           opacity: 0.4;
@@ -1151,40 +1147,39 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
         .runner-hint {
           margin: 9px 0 0;
           text-align: center;
-          font-size: 12px;
-          color: #aec29f;
+          font-size: 13px;
+          color: #aebcea;
         }
         :global(#theme-medium) .medium-runner button:focus-visible {
-          outline: 2px solid #f5dba1;
+          outline: 2px solid #ffffff;
           outline-offset: -4px;
           border-radius: 9px;
         }
         :global(#theme-medium) .runner-primary:hover {
-          color: #263b2f;
+          color: #ffffff;
         }
         :global(#theme-medium) .runner-return:hover {
-          color: #f5dba1;
+          color: #ffffff;
         }
         :global(#theme-medium) .runner-controls button:hover,
         :global(#theme-medium) .runner-hud button:hover {
-          color: #e9efd4;
+          color: #f2f6ff;
         }
         :global(#theme-medium)
           .runner-controls
-          button[aria-pressed='true']:hover {
-          color: #213b2e;
+          .runner-fever:is([data-ready], [data-active]):hover {
+          color: #14224f;
         }
-
         .runner-level {
           display: flex;
           gap: 10px;
           align-items: center;
           padding: 9px 3px;
           font: 12px monospace;
-          color: #cedbc3;
+          color: #c9d8ff;
         }
         .runner-level b {
-          color: #f6d598;
+          color: #ffffff;
           font-size: 14px;
         }
         .runner-level progress {
@@ -1196,7 +1191,7 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
           appearance: none;
         }
         .runner-level progress::-webkit-progress-bar {
-          background: #344d3e;
+          background: #25376f;
           border-radius: 5px;
         }
         .runner-level progress::-webkit-progress-value {
@@ -1208,7 +1203,7 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
         }
         .runner-upgrade-overlay {
           padding: 12px;
-          background: #142b27f7;
+          background: #0c1840f7;
         }
         .runner-upgrade-overlay::before,
         .runner-upgrade-overlay::after {
@@ -1223,7 +1218,7 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
           margin: 4px 0;
         }
         .runner-choice-heading p {
-          font-size: 12px;
+          font-size: 13px;
           margin-bottom: 10px;
         }
         .runner-choices {
@@ -1238,17 +1233,17 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
           min-height: 76px;
           width: 100%;
           padding: 10px;
-          border: 1px solid #8ca28b;
+          border: 1px solid #4a66ad;
           border-radius: 10px;
-          color: #f3edd7;
-          background: #28443b;
+          color: #f2f6ff;
+          background: #1f3680;
           text-align: left;
           touch-action: manipulation;
         }
         .runner-choice-mark {
           flex: 0 0 25px;
           font-size: 24px;
-          color: #ead09a;
+          color: #ffb3a8;
           text-align: center;
         }
         .runner-choice > span:nth-child(2) {
@@ -1264,12 +1259,12 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
           display: block;
           margin-top: 3px;
           font-size: 13px;
-          color: #d1ddcc;
+          color: #c3cff3;
           line-height: 1.5;
         }
         .runner-choice em {
           flex: 0 0 auto;
-          color: #e6cda6;
+          color: #ffb3a8;
           font: 12px monospace;
         }
         .runner-evolution {
@@ -1283,9 +1278,9 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
           margin-top: 8px;
           min-height: 44px;
           width: 100%;
-          border: 1px solid #7f9681;
+          border: 1px solid #6f8bd6;
           border-radius: 9px;
-          color: #e8d5ae;
+          color: #e6ecff;
           font-size: 14px;
         }
         .runner-reroll:disabled {
@@ -1293,9 +1288,9 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
         }
         .runner-build {
           margin-top: 10px;
-          border: 1px solid #7d947b66;
+          border: 1px solid #6f8bd666;
           border-radius: 10px;
-          background: #1e372e;
+          background: #162a63;
         }
         .runner-build summary {
           min-height: 44px;
@@ -1304,8 +1299,8 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
           font-size: 14px;
         }
         .runner-build summary span {
-          font-size: 12px;
-          color: #c1cfb3;
+          font-size: 13px;
+          color: #b4c2ec;
           margin-left: 6px;
         }
         .runner-build-content {
@@ -1321,11 +1316,11 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
           display: block;
         }
         .runner-build-content span {
-          color: #c1cfb3;
+          color: #b4c2ec;
           font-size: 13px;
         }
         .runner-build-content h4 {
-          border-top: 1px solid #7d947b66;
+          border-top: 1px solid #6f8bd666;
           padding-top: 12px;
           margin-top: 14px;
           color: #dfb9ff;
@@ -1344,16 +1339,16 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
         }
         .runner-results b {
           font: 700 22px monospace;
-          color: #f1d5a0;
+          color: #ffffff;
         }
         .runner-results span {
-          font-size: 12px;
+          font-size: 13px;
           margin-top: 6px;
-          color: #c8d6b9;
+          color: #c9d8ff;
         }
         .medium-runner button:focus-visible,
         .runner-build summary:focus-visible {
-          outline: 2px solid #f5dba1;
+          outline: 2px solid #ffffff;
           outline-offset: -3px;
         }
         .medium-runner button {
@@ -1364,7 +1359,7 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
             padding: 8px;
           }
           .runner-heading > small {
-            font-size: 10px;
+            font-size: 13px;
           }
           .runner-time {
             font-size: 13px;
@@ -1374,11 +1369,6 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
           }
           .runner-choice-mark {
             display: none;
-          }
-        }
-        @media (prefers-reduced-motion: reduce) {
-          .runner-player {
-            transition: none;
           }
         }
       `}</style>

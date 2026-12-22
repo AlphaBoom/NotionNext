@@ -22,6 +22,8 @@ import {
 const quiet = () => ({
   ...createRunner('endless', 42),
   phase: 'playing',
+  // Endless runs start in the middle; these scenes are laid out from the left.
+  lane: 0,
   nextGate: Infinity,
   nextEnemy: Infinity,
   nextBoss: Infinity,
@@ -257,6 +259,11 @@ test('support shots have their own lane and gain full power through crossfire', 
       [0, 10],
       [1, evolved ? 10 : 5]
     ])
+    moveRunner(run, 1)
+    run.shots = []
+    run.nextShot = 0
+    stepRunner(run, 0.01)
+    expect(run.shots.map(s => s.lane)).toEqual([1, 0, 2])
   }
 })
 

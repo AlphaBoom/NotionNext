@@ -21,7 +21,7 @@
 
 ## 功能与约定
 
-- 只收录电脑端棘夜的 **endless** 模式，首次解锁关卡和手机跑酷不混排。
+- 只收录棘夜的 **endless** 模式（电脑和手机都可以玩），首次解锁关卡和手机跑酷不混排。
 - 游戏标题旁常驻“排行榜 TOP 20”入口，点击直接弹出榜单；首次关卡也可查看，并说明通关后如何参加无限榜。游戏进行中查看排行榜会暂停，关闭后手动继续。
 - 开局创建随机凭证，死亡后直接在游戏区域显示成绩卡、生存时间、击退数和预计名次，再选择填写昵称上传、不上传继续挑战、返回博客或查看完整榜单。查看和预估不公开成绩；仅手动上传时写入。Esc 优先关闭排行榜，再次按下才退出游戏。
 - 预计排名按当前前 20 名与本局成绩比较，同成绩排在已有记录之后；榜外只显示“暂未进入前 20 名”，不推算不存在的精确全站名次。上传后采用服务器确认的最佳纪录名次；较差成绩未覆盖旧纪录时会明确标为“最佳纪录排名”。
@@ -47,7 +47,7 @@ npx wrangler d1 create quill-leaderboard
 cp wrangler.toml.example wrangler.toml
 ```
 
-2. 编辑 `wrangler.toml`：把返回的 `database_id` 填进去，`ALLOWED_ORIGINS` 改为博客实际 Origin（协议 + 域名，无末尾斜杠）。多个合法域名使用逗号分隔，不使用 `*`。若要测试 PR 预览，需要显式加入它的 Origin。默认 `SEASON = "endless-v1"`。
+2. 编辑 `wrangler.toml`：把返回的 `database_id` 填进去，`ALLOWED_ORIGINS` 改为博客实际 Origin（协议 + 域名，无末尾斜杠）。多个合法域名使用逗号分隔，不使用 `*`。若要测试 PR 预览，需要显式加入它的 Origin。`SEASONS` 列出同时开放的赛季，用逗号分隔；只写旧的 `SEASON` 也能用。
 
 3. 添加只在服务端保存的限流盐（至少 32 个随机字符）。可用密码管理器生成，或本地执行 `openssl rand -hex 32`，然后粘贴进 Wrangler 提示。不要写进前端、Git 或聊天：
 
@@ -61,10 +61,9 @@ npx wrangler deploy
 
 ```env
 NEXT_PUBLIC_QUILL_LEADERBOARD_URL=https://quill-leaderboard.<account>.workers.dev
-NEXT_PUBLIC_QUILL_LEADERBOARD_SEASON=endless-v1
 ```
 
-这两个是公开配置，不是密钥。`NEXT_PUBLIC_*` 在构建时写入前端，修改后必须重新构建。可选给 Worker 绑定自己的域名（如 `rank.your-domain.com`），再把 URL 换成该域名。
+这是公开配置，不是密钥。赛季由前端代码里的 `LEADERBOARD_SEASON` 决定，不再读环境变量，避免新规则的成绩混进旧榜。`NEXT_PUBLIC_*` 在构建时写入前端，修改后必须重新构建。可选给 Worker 绑定自己的域名（如 `rank.your-domain.com`），再把 URL 换成该域名。
 
 `wrangler.toml`、`.dev.vars` 和 `.wrangler/` 已在本目录忽略，不提交账号配置或本地数据库。
 
@@ -85,7 +84,9 @@ curl -i 'https://YOUR_WORKER/v1/leaderboard?season=endless-v1' \
 
 当前服务端仅做宽松上界检查：生存 1 秒至 24 小时，不能超过开局后的墙钟时间（容忍 5 秒网络延迟）；击退数不超过每秒 60 加 100；首领数不超过每分钟 1 个；等级不超过 `1 + kills * 25`。这些是拒绝明显假数据的检查，不参与游戏难度。
 
-**若平衡调整改变了每分钟首领数量、击退频率或等级规则，请同步调整 `worker.mjs` 的 `validateScore`。** 大幅改变难度或玩法时同时更新前端 `NEXT_PUBLIC_QUILL_LEADERBOARD_SEASON` 与 Worker `SEASON`（例如 `endless-v2`），旧数据留存，但不与新规则混排。部署切换期间版本不一致的请求会明确提示刷新或重新挑战。
+**若平衡调整改变了每分钟首领数量、击退频率或等级规则，请同步调整 `worker.mjs` 的 `validateScore`。** 大幅改变难度或玩法时换一季：前端改 `LEADERBOARD_SEASON`，Worker 的 `SEASONS` 加上新赛季并保留旧赛季。旧数据留存，但不与新规则混排，弹窗里可以切到「旧玩法」查看。
+
+`endless-v2` 是 2026-12 的玩法重做（翻滚、炸毛、四种首领、偏方）。上线顺序：先用 `SEASONS = "endless-v1,endless-v2"` 部署 Worker，旧版博客不受影响；再合并前端。Worker 没更新时，新版游戏照常运行，结算处会写明排行榜还没开放，不显示上传表单，成绩只记在本机。这一步不需要改表，也不动已有成绩。
 
 ## 基础防刷与边界
 

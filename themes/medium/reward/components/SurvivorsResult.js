@@ -3,6 +3,8 @@ import { formatSurvivalTime } from '../lib/survivorsLeaderboard'
 export default function SurvivorsResult({
   result,
   board,
+  improved,
+  comboBest,
   onRestart,
   onClose,
   onDetails
@@ -41,7 +43,7 @@ export default function SurvivorsResult({
       <div className='quill-result-heading'>
         <span className='quill-eyebrow'>NIGHT COMPLETE</span>
         <span className='quill-result-badge'>
-          {done ? '已留名' : '本局成绩'}
+          {done ? '已留名' : improved ? '新的最好成绩' : '本局成绩'}
         </span>
       </div>
       <div className='quill-result-score'>
@@ -65,6 +67,12 @@ export default function SurvivorsResult({
               <dt>等级</dt>
               <dd>LV.{result.level}</dd>
             </div>
+            {comboBest > 0 && (
+              <div>
+                <dt>最高连击</dt>
+                <dd>{comboBest}</dd>
+              </div>
+            )}
           </dl>
         </div>
         <div className='quill-result-rank' role='status' aria-live='polite'>
@@ -76,39 +84,49 @@ export default function SurvivorsResult({
       <p className='quill-result-note'>
         {done
           ? board.message
-          : board.loadError
-            ? '排名暂不可用，你仍可上传成绩或稍后查看榜单。'
-            : '给这次夜行留个名字。预计排名以提交时榜单为准，保留你的最佳成绩。'}
+          : board.closed
+            ? '新玩法的排行榜还没开放，这局先记在本机。'
+            : board.loadError
+              ? '排名暂不可用，你仍可上传成绩或稍后查看榜单。'
+              : '给这次夜行留个名字。预计排名以提交时榜单为准，保留你的最佳成绩。'}
       </p>
-      <form onSubmit={board.submit}>
-        <label className='quill-sr-only' htmlFor='quill-nickname'>
-          排行榜昵称
-        </label>
-        <input
-          id='quill-nickname'
-          name='nickname'
-          placeholder='昵称（1–16 字）'
-          value={board.nickname}
-          onChange={event => board.setNickname(event.target.value)}
-          maxLength={32}
-          required
-          autoComplete='nickname'
-          disabled={busy || done}
-          aria-describedby='quill-upload-note'
-        />
-        <button className='quill-upload' type='submit' disabled={busy || done}>
-          {busy ? '上传中…' : done ? '已上传 ✓' : '上传成绩 ↗'}
-        </button>
-      </form>
-      <p id='quill-upload-note' className='quill-privacy'>
-        {done
-          ? '昵称与最佳成绩已公开。'
-          : busy
-            ? '正在提交本局成绩…'
-            : board.status === 'error'
-              ? '提交尚未确认，可以重试。'
-              : '点击上传才会公开昵称与成绩，无需登录。'}
-      </p>
+      {!board.closed && (
+        <form onSubmit={board.submit}>
+          <label className='quill-sr-only' htmlFor='quill-nickname'>
+            排行榜昵称
+          </label>
+          <input
+            id='quill-nickname'
+            name='nickname'
+            placeholder='昵称（1–16 字）'
+            value={board.nickname}
+            onChange={event => board.setNickname(event.target.value)}
+            maxLength={32}
+            required
+            autoComplete='nickname'
+            disabled={busy || done}
+            aria-describedby='quill-upload-note'
+          />
+          <button
+            className='quill-upload'
+            type='submit'
+            disabled={busy || done}
+          >
+            {busy ? '上传中…' : done ? '已上传 ✓' : '上传成绩 ↗'}
+          </button>
+        </form>
+      )}
+      {!board.closed && (
+        <p id='quill-upload-note' className='quill-privacy'>
+          {done
+            ? '昵称与最佳成绩已公开。'
+            : busy
+              ? '正在提交本局成绩…'
+              : board.status === 'error'
+                ? '提交尚未确认，可以重试。'
+                : '点击上传才会公开昵称与成绩，无需登录。'}
+        </p>
+      )}
       {board.status === 'error' && (
         <p className='quill-upload-error' role='alert'>
           {board.message}
@@ -116,7 +134,7 @@ export default function SurvivorsResult({
       )}
       <div className='quill-result-actions'>
         <button type='button' onClick={onRestart}>
-          {attempted ? '再来一局' : '不上传，再来一局'}
+          {attempted || board.closed ? '再来一局' : '不上传，再来一局'}
         </button>
         <button
           type='button'
@@ -150,11 +168,11 @@ export default function SurvivorsResult({
         }
         .quill-eyebrow {
           color: var(--accent);
-          font: 10px monospace;
-          letter-spacing: 0.18em;
+          font: 13px monospace;
+          letter-spacing: 0.04em;
         }
         .quill-result-badge {
-          font-size: 10px;
+          font-size: 13px;
           color: var(--accent);
           padding: 3px 9px;
           border-radius: 20px;
@@ -192,7 +210,7 @@ export default function SurvivorsResult({
           display: flex;
           align-items: baseline;
           gap: 6px;
-          font-size: 11px;
+          font-size: 13px;
         }
         dt {
           color: var(--muted);
@@ -215,18 +233,18 @@ export default function SurvivorsResult({
         }
         .quill-result-rank > span {
           color: var(--muted);
-          font-size: 11px;
+          font-size: 13px;
         }
         .quill-result-rank strong {
           font: 500 46px/1.2 monospace;
           letter-spacing: -0.07em;
         }
         .quill-result-rank small {
-          font-size: 10px;
+          font-size: 13px;
         }
         .quill-result .quill-result-note {
           margin: 0 0 12px;
-          font-size: 12px;
+          font-size: 13px;
           line-height: 1.6;
           color: var(--muted);
         }
@@ -274,13 +292,13 @@ export default function SurvivorsResult({
         .quill-result .quill-privacy {
           margin: 7px 0 0;
           color: var(--muted);
-          font-size: 10px;
+          font-size: 13px;
           line-height: 1.5;
         }
         .quill-result .quill-upload-error {
           margin: 8px 0 0;
           color: var(--accent);
-          font-size: 12px;
+          font-size: 13px;
         }
         .quill-result-actions {
           display: flex;
@@ -296,7 +314,7 @@ export default function SurvivorsResult({
           border: 0;
           background: transparent;
           color: var(--muted);
-          font-size: 12px;
+          font-size: 13px;
         }
         .quill-result-actions .quill-details {
           color: var(--accent);

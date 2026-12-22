@@ -37,7 +37,7 @@ Medium 风阅读列表
 Medium 支持通过语义色变量调整主色：
 
 ```js
-MEDIUM_COLOR_PRIMARY: '#4f46e5'
+MEDIUM_COLOR_PRIMARY: '#2145a8'
 ```
 
 主题工具中的调色板会展示当前值，并可直接复制配置项到 Notion Config。

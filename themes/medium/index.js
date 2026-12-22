@@ -12,16 +12,14 @@ import ArticleAround from './components/ArticleAround'
 import ArticleInfo from './components/ArticleInfo'
 import AiSummary from './components/AiSummary'
 import { ArticleLock } from './components/ArticleLock'
-import BlogArchiveItem from './components/BlogArchiveItem'
+import BlogArchiveItem, { ArchiveChart, groupByYear } from './components/BlogArchiveItem'
 import BlogPostBar from './components/BlogPostBar'
 import BlogPostListPage from './components/BlogPostListPage'
 import BlogPostListScroll from './components/BlogPostListScroll'
 import BottomMenuBar from './components/BottomMenuBar'
 import Catalog from './components/Catalog'
 import CategoryGroup from './components/CategoryGroup'
-import CategoryItem from './components/CategoryItem'
 import Footer from './components/Footer'
-import JumpToTopButton from './components/JumpToTopButton'
 import RouteTransition from './components/RouteTransition'
 import SearchPage from './components/SearchPage'
 import TagGroups from './components/TagGroups'
@@ -79,7 +77,6 @@ const MediumLayout = props => {
           )}
         </div>
         {hasToc && <TocDrawer post={post} />}
-        <JumpToTopButton className='medium-desktop-top' />
         <Footer />
         <BottomMenuBar {...props} />
         <Live2D />
@@ -127,9 +124,6 @@ const LayoutPostList = props => {
 const LayoutSlug = props => {
   const { post, prev, next, lock, validPassword } = props
   const router = useRouter()
-  const showCategory = Boolean(
-    siteConfig('MEDIUM_POST_DETAIL_CATEGORY', null, CONFIG) && post?.category
-  )
   const showTags = Boolean(
     siteConfig('MEDIUM_POST_DETAIL_TAG', null, CONFIG) && post?.tagItems?.length
   )
@@ -175,15 +169,12 @@ const LayoutSlug = props => {
           <section className='medium-article-end'>
             {/* 分享 */}
             <ShareBar post={post} />
-            {/* 文章分类和标签信息 */}
-            {(showCategory || showTags) && (
-              <div className='flex justify-between'>
-                {showCategory && <CategoryItem category={post.category} />}
-                {showTags && <div>
-                  {post.tagItems.map(tag => (
-                    <TagItemMini key={tag.name} tag={tag} />
-                  ))}
-                </div>}
+            {/* 文章标签；分类在标题下方 */}
+            {showTags && (
+              <div className='medium-article-tags'>
+                {post.tagItems.map(tag => (
+                  <TagItemMini key={tag.name} tag={{ name: tag.name }} />
+                ))}
               </div>
             )}
             {/* 上一篇下一篇文章 */}
@@ -213,19 +204,19 @@ const LayoutSearch = SearchPage
  * @returns
  */
 const LayoutArchive = props => {
-  const { archivePosts } = props
+  const { locale } = useGlobal()
+  const groups = groupByYear(props.archivePosts)
+  const total = groups.reduce((sum, group) => sum + group.posts.length, 0)
   return (
-    <>
-      <div className='medium-archive mb-10 pb-20 md:py-12 py-3 min-h-full'>
-        {Object.keys(archivePosts)?.map(archiveTitle => (
-          <BlogArchiveItem
-            key={archiveTitle}
-            archiveTitle={archiveTitle}
-            archivePosts={archivePosts}
-          />
-        ))}
-      </div>
-    </>
+    <div className='medium-archive'>
+      <header className='medium-list-heading'>
+        <h1>{locale.NAV.ARCHIVE}<span>{total} 篇</span></h1>
+      </header>
+      <ArchiveChart groups={groups} />
+      {groups.map(group => (
+        <BlogArchiveItem key={group.year} {...group} />
+      ))}
+    </div>
   )
 }
 
@@ -236,26 +227,20 @@ const LayoutArchive = props => {
  */
 const Layout404 = () => {
   return (
-    <div className='flex min-h-[60vh] w-full flex-col items-center justify-center px-6 text-center'>
-      <div className='text-6xl font-bold text-gray-300 dark:text-gray-600'>404</div>
-      <h1 className='mt-6 text-xl font-medium text-gray-800 dark:text-gray-200'>
-        未找到页面
-      </h1>
-      <p className='mt-3 max-w-xl leading-7 text-gray-500 dark:text-gray-400'>
+    <div className='medium-not-found'>
+      <p className='medium-not-found-code' aria-hidden='true'>404</p>
+      <h1>未找到页面</h1>
+      <p>
         这可能是链接发生了变化，或页面暂时无法从 Notion 加载。您可以返回首页，
         也可以前往 Notion 公开页面寻找原始内容。
       </p>
-      <div className='mt-8 flex flex-wrap justify-center gap-3'>
-        <SmartLink
-          href='/'
-          className='inline-flex h-10 items-center justify-center rounded-md bg-gray-800 px-5 text-sm leading-none text-white transition-colors hover:bg-gray-700 dark:bg-gray-200 dark:text-gray-900 dark:hover:bg-white'>
-          返回首页
-        </SmartLink>
+      <div className='medium-not-found-actions'>
+        <SmartLink href='/' className='medium-button'>返回首页</SmartLink>
         <a
           href='https://alphaboom.notion.site/alphaboom/32c16f6bb85e4e949eba49dee2d73a5c?v=e7c99abff7b6444683b94893a4f838a1'
           target='_blank'
           rel='noopener noreferrer'
-          className='inline-flex h-10 items-center justify-center rounded-md border border-gray-300 px-5 text-sm leading-none text-gray-700 transition-colors hover:border-gray-500 hover:text-gray-900 dark:border-gray-600 dark:text-gray-300 dark:hover:border-gray-400 dark:hover:text-white'>
+          className='medium-button is-secondary'>
           访问 Notion 公开页面
         </a>
       </div>
@@ -263,73 +248,19 @@ const Layout404 = () => {
   )
 }
 
-/**
- * 分类列表
- * @param {*} props
- * @returns
- */
-const LayoutCategoryIndex = props => {
-  const { categoryOptions } = props
-  const { locale } = useGlobal()
-  return (
-    <>
-      <div className='py-10'>
-        <div className='dark:text-gray-200 mb-5'>
-          <i className='mr-4 fas fa-th' />
-          {locale.COMMON.CATEGORY}:
-        </div>
-        <div id='category-list' className='duration-200 flex flex-wrap'>
-          {categoryOptions?.map(category => {
-            return (
-              <SmartLink
-                key={category.name}
-                href={`/category/${category.name}`}
-                passHref
-                legacyBehavior>
-                <div
-                  className={
-                    'hover:text-black dark:hover:text-white dark:text-gray-300 dark:hover:bg-gray-600 px-5 cursor-pointer py-2 hover:bg-gray-100'
-                  }>
-                  <i className='mr-4 fas fa-folder' />
-                  {category.name}({category.count})
-                </div>
-              </SmartLink>
-            )
-          })}
-        </div>
-      </div>
-    </>
-  )
-}
+/** 分类列表 */
+const LayoutCategoryIndex = props => (
+  <div className='medium-taxonomy-page'>
+    <CategoryGroup {...props} heading='h1' />
+  </div>
+)
 
-/**
- * 标签列表
- * @param {*} props
- * @returns
- */
-const LayoutTagIndex = props => {
-  const { tagOptions } = props
-  const { locale } = useGlobal()
-  return (
-    <>
-      <div className='py-10'>
-        <div className='dark:text-gray-200 mb-5'>
-          <i className='mr-4 fas fa-tag' />
-          {locale.COMMON.TAGS}:
-        </div>
-        <div id='tags-list' className='duration-200 flex flex-wrap'>
-          {tagOptions?.map(tag => {
-            return (
-              <div key={tag.name} className='p-2'>
-                <TagItemMini key={tag.name} tag={tag} />
-              </div>
-            )
-          })}
-        </div>
-      </div>
-    </>
-  )
-}
+/** 标签列表 */
+const LayoutTagIndex = props => (
+  <div className='medium-taxonomy-page'>
+    <TagGroups {...props} heading='h1' />
+  </div>
+)
 
 export {
   Layout404,

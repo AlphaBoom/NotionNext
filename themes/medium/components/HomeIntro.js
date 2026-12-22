@@ -5,14 +5,23 @@ import { useEffect, useRef, useState } from 'react'
 import { useReward } from '../reward/components/RewardProvider'
 
 const DESKTOP_GAME = '(min-width: 769px) and (hover: hover) and (pointer: fine)'
-// Each device loads only its own game, after the avatar is pressed.
+// Each device starts with the game that suits it; the other one is loaded only
+// when it is asked for from inside a game.
 const loadGames = {
   desktop: () => import('../reward/components/SecretSurvivors'),
   mobile: () => import('../reward/components/SecretRunner')
 }
 
-export default function HomeIntro({ siteInfo, categoryOptions = [] }) {
+// The bag front is a small form; the unlocked theme reads it as a save file.
+const LABELS = {
+  bag: { kind: '内服薬', author: '作者', content: '内容', stock: '库存' },
+  save: { kind: 'SAVE DATA', author: 'PLAYER', content: 'QUEST', stock: 'STAGE' }
+}
+
+export default function HomeIntro({ siteInfo, postCount, categoryOptions = [] }) {
   const { claimReward, unlocked, active: rewardActive, Hero } = useReward()
+  const labels = rewardActive ? LABELS.save : LABELS.bag
+  const total = Number(postCount) || 0
   const [view, setView] = useState('profile')
   const [leaving, setLeaving] = useState(false)
   const [preparing, setPreparing] = useState(false)
@@ -67,15 +76,28 @@ export default function HomeIntro({ siteInfo, categoryOptions = [] }) {
       if (view === 'profile') avatar.current?.focus({ preventScroll: true })
     }
     const scroll =
-      view === 'mobile'
+      // The hidden theme's hero sits above the stage and pushes it off screen.
+      view === 'mobile' ||
+      (view === 'desktop' &&
+        (rewardActive || !window.matchMedia(DESKTOP_GAME).matches))
         ? requestAnimationFrame(() =>
-            element.scrollIntoView({ block: 'start', behavior: 'auto' })
+            element.scrollIntoView?.({ block: 'start', behavior: 'auto' })
           )
         : 0
     return () => {
       cancelAnimationFrame(scroll)
     }
   }, [view])
+  useEffect(() => {
+    // Leaving the hidden theme takes its hero away from above an open game;
+    // bring the game back instead of leaving the player among the posts.
+    if (rewardActive || view === 'profile') return
+    const element = content.current
+    const scroll = requestAnimationFrame(() =>
+      element.scrollIntoView?.({ block: 'start', behavior: 'auto' })
+    )
+    return () => cancelAnimationFrame(scroll)
+  }, [rewardActive])
 
   function switchView(next) {
     if (transition.current) return
@@ -108,9 +130,11 @@ export default function HomeIntro({ siteInfo, categoryOptions = [] }) {
     </span>
   )
 
-  async function openGame() {
+  async function openGame(wanted) {
     if (preparing || transition.current) return
-    const mode = window.matchMedia(DESKTOP_GAME).matches ? 'desktop' : 'mobile'
+    const mode =
+      wanted ||
+      (window.matchMedia(DESKTOP_GAME).matches ? 'desktop' : 'mobile')
     setLoadFailed(false)
     if (Games.current[mode]) {
       switchView(mode)
@@ -152,43 +176,62 @@ export default function HomeIntro({ siteInfo, categoryOptions = [] }) {
             <div
               className={`medium-masthead ${preparing ? 'is-preparing' : ''}`}
             >
-              <div className='medium-intro-copy'>
-                <p className='medium-eyebrow'>
-                  <span className='medium-intro-mark' aria-hidden='true'>
-                    ✳
-                  </span>{' '}
-                  记录 · 探索 · 分享
-                </p>
-                <h1>
-                  <SmartLink
-                    href='/about'
-                    analytics={{ event: 'navigation_click', placement: 'profile' }}
-                    className='medium-author-link'
-                    aria-label={`关于 ${siteConfig('AUTHOR')}`}
+              <p className='medium-bag-kind'>
+                <span>{labels.kind}</span>
+                {siteInfo?.description && <span>{siteInfo.description}</span>}
+              </p>
+              <h1 className='medium-bag-title'>
+                {siteInfo?.title || siteConfig('TITLE')}
+              </h1>
+              <div className='medium-bag-body'>
+                <dl className='medium-rx medium-bag-form'>
+                  <div>
+                    <dt>{labels.author}</dt>
+                    <dd>
+                      <SmartLink
+                        href='/about'
+                        analytics={{ event: 'navigation_click', placement: 'profile' }}
+                        className='medium-author-link'
+                        aria-label={`关于 ${siteConfig('AUTHOR')}`}
+                      >
+                        {siteConfig('AUTHOR')}
+                      </SmartLink>
+                    </dd>
+                  </div>
+                  {siteConfig('BIO') && (
+                    <div>
+                      <dt>{labels.content}</dt>
+                      <dd>{siteConfig('BIO')}</dd>
+                    </div>
+                  )}
+                  {total > 0 && (
+                    <div>
+                      <dt>{labels.stock}</dt>
+                      <dd>
+                        <SmartLink href='/archive'>{total} 篇</SmartLink>
+                        {siteConfig('SINCE') && `，${siteConfig('SINCE')} 年至今`}
+                      </dd>
+                    </div>
+                  )}
+                </dl>
+                <div className='medium-portrait'>
+                  <button
+                    ref={avatar}
+                    type='button'
+                    className='medium-portrait-frame medium-portrait-trigger'
+                    aria-label={`${siteConfig('AUTHOR')} 的头像，开启刺猬夜行`}
+                    aria-busy={preparing}
+                    onClick={() => openGame()}
                   >
-                    {siteConfig('AUTHOR')}
-                  </SmartLink>
-                </h1>
-                <p className='medium-bio'>{siteConfig('BIO')}</p>
-                {loadFailed && (
-                  <p className='medium-game-load-error' role='status'>
-                    暂时没能打开，再点头像重试。
-                  </p>
-                )}
+                    {portrait}
+                  </button>
+                </div>
               </div>
-              <div className='medium-portrait'>
-                <span className='medium-portrait-orbit' aria-hidden='true' />
-                <button
-                  ref={avatar}
-                  type='button'
-                  className='medium-portrait-frame medium-portrait-trigger'
-                  aria-label={`${siteConfig('AUTHOR')} 的头像，开启刺猬夜行`}
-                  aria-busy={preparing}
-                  onClick={openGame}
-                >
-                  {portrait}
-                </button>
-              </div>
+              {loadFailed && (
+                <p className='medium-game-load-error' role='status'>
+                  暂时没能打开，再点头像重试。
+                </p>
+              )}
             </div>
           ) : (
             <section
@@ -207,6 +250,9 @@ export default function HomeIntro({ siteInfo, categoryOptions = [] }) {
               {LoadedGame && (
                 <LoadedGame
                   onClose={() => switchView('profile')}
+                  onSwitch={() =>
+                    openGame(view === 'mobile' ? 'desktop' : 'mobile')
+                  }
                   unlocked={unlocked}
                   onVictory={claimReward}
                 />
@@ -216,13 +262,16 @@ export default function HomeIntro({ siteInfo, categoryOptions = [] }) {
         </div>
       </div>
       <nav className='medium-topics' aria-label='文章分类'>
-        <span className='medium-topics-label'>文章</span>
-        {categoryOptions.slice(0, 5).map(category => (
+        <SmartLink href='/' aria-current='page'>
+          全部{total > 0 && <sup>{total}</sup>}
+        </SmartLink>
+        {categoryOptions?.map(category => (
           <SmartLink
             key={category.name}
             href={`/category/${encodeURIComponent(category.name)}`}
           >
             {category.name}
+            {category.count > 0 && <sup>{category.count}</sup>}
           </SmartLink>
         ))}
       </nav>

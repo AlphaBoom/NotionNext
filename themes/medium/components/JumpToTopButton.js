@@ -1,46 +1,28 @@
 import CONFIG from '../config'
 import { siteConfig } from '@/lib/config'
+import { useEffect, useState } from 'react'
+
+const SHOW_AFTER = 500
 
 /**
- * 跳转到网页顶部
- * 当屏幕下滑500像素后会出现该控件
- * @param inline 是否作为底部菜单中的内联按钮显示
+ * 回到顶部。下滑一段后才出现，不在页面开头挡住内容。
  * @param className 附加样式
- * @returns {JSX.Element}
- * @constructor
  */
-const JumpToTopButton = ({ inline = false, className = '' }) => {
-  if (!siteConfig('MEDIUM_WIDGET_TO_TOP', null, CONFIG)) {
-    return <></>
-  }
-
+const JumpToTopButton = ({ className = '' }) => {
+  const [visible, setVisible] = useState(false)
+  useEffect(() => {
+    const update = () => setVisible(window.scrollY > SHOW_AFTER)
+    update()
+    window.addEventListener('scroll', update, { passive: true })
+    return () => window.removeEventListener('scroll', update)
+  }, [])
+  if (!siteConfig('MEDIUM_WIDGET_TO_TOP', null, CONFIG) || !visible) return null
   const scrollToTop = () => {
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    window.scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' })
   }
-
-  if (inline) {
-    return (
-      <button
-        type='button'
-        aria-label='Scroll to top'
-        className={className}
-        onClick={scrollToTop}>
-        <i className='fas fa-chevron-up' aria-hidden='true' />
-      </button>
-    )
-  }
-
   return (
-    <button
-      type='button'
-      aria-label='Scroll to top'
-      id='jump-to-top'
-      data-aos='fade-up'
-      data-aos-duration='300'
-      data-aos-once='false'
-      data-aos-anchor-placement='top-center'
-      className={`fixed xl:right-80 right-2 mr-10 bottom-24 z-20 w-9 h-9 items-center justify-center cursor-pointer rounded-full border bg-white dark:bg-hexo-black-gray ${className}`}
-      onClick={scrollToTop}>
+    <button type='button' aria-label='回到顶部' className={className} onClick={scrollToTop}>
       <i className='fas fa-chevron-up' aria-hidden='true' />
     </button>
   )

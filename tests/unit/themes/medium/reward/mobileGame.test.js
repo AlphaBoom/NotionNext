@@ -256,6 +256,7 @@ test('a gesture that starts as vertical scrolling never turns into a lane change
 test('results show the build and run stats; restarting clears progression and pending rewards', () => {
   createRunner.mockImplementation(() => {
     const run = actualCreate('endless', 8)
+    run.lane = 0
     run.hp = 1
     run.score = 430
     run.kills = 20

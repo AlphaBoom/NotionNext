@@ -13,43 +13,43 @@ it('renders no section or spacing for a missing or blank summary', () => {
   }
 })
 
-it('shows the supplied plain text and toggles its visibility without interpreting markup', () => {
+const button = action => screen.getByRole('button', { name: `AI 摘要 ${action}` })
+const content = action =>
+  document.getElementById(button(action).getAttribute('aria-controls'))
+
+it('previews the supplied plain text and opens it without interpreting markup', () => {
   const { container } = render(<AiSummary summary={'第一段\n\n<script>alert(1)</script>'} />)
-  const button = screen.getByRole('button', { name: 'AI 摘要 收起' })
-  const content = document.getElementById(button.getAttribute('aria-controls'))
-  expect(button).toHaveAttribute('aria-expanded', 'true')
-  expect(content).toBeVisible()
-  expect(content.textContent).toBe('第一段\n\n<script>alert(1)</script>')
+  expect(button('展开全文')).toHaveAttribute('aria-expanded', 'false')
+  expect(content('展开全文')).toHaveClass('is-clamped')
+  expect(content('展开全文').textContent).toBe('第一段\n\n<script>alert(1)</script>')
   expect(container.querySelector('script')).toBeNull()
-  fireEvent.click(button)
-  expect(button).toHaveAttribute('aria-expanded', 'false')
-  expect(content).not.toBeVisible()
-  expect(window.localStorage.getItem(preferenceKey)).toBe('true')
-  fireEvent.click(button)
-  expect(content).toBeVisible()
+  fireEvent.click(button('展开全文'))
+  expect(button('收起')).toHaveAttribute('aria-expanded', 'true')
+  expect(content('收起')).not.toHaveClass('is-clamped')
   expect(window.localStorage.getItem(preferenceKey)).toBe('false')
+  fireEvent.click(button('收起'))
+  expect(content('展开全文')).toHaveClass('is-clamped')
+  expect(window.localStorage.getItem(preferenceKey)).toBe('true')
 })
 
-it('remembers folding when visiting another article or refreshing', () => {
+it('remembers an opened summary when visiting another article or refreshing', () => {
   const first = render(<AiSummary summary='文章一的摘要' />)
-  fireEvent.click(screen.getByRole('button', { name: 'AI 摘要 收起' }))
+  fireEvent.click(button('展开全文'))
   first.unmount()
   const second = render(<AiSummary summary='文章二的摘要' />)
-  expect(screen.getByRole('button', { name: 'AI 摘要 展开' })).toHaveAttribute('aria-expanded', 'false')
-  expect(screen.getByText('文章二的摘要')).not.toBeVisible()
-  fireEvent.click(screen.getByRole('button', { name: 'AI 摘要 展开' }))
+  expect(content('收起')).not.toHaveClass('is-clamped')
+  fireEvent.click(button('收起'))
   second.unmount()
   render(<AiSummary summary='文章二的摘要' />)
-  expect(screen.getByText('文章二的摘要')).toBeVisible()
+  expect(content('展开全文')).toHaveClass('is-clamped')
 })
 
-it('still folds when the browser blocks reading and writing local storage', () => {
+it('still opens when the browser blocks reading and writing local storage', () => {
   jest.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('blocked') })
   jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked') })
   render(<AiSummary summary='摘要' />)
-  const button = screen.getByRole('button', { name: 'AI 摘要 收起' })
-  fireEvent.click(button)
-  expect(screen.getByText('摘要')).not.toBeVisible()
-  fireEvent.click(button)
-  expect(screen.getByText('摘要')).toBeVisible()
+  fireEvent.click(button('展开全文'))
+  expect(content('收起')).not.toHaveClass('is-clamped')
+  fireEvent.click(button('收起'))
+  expect(content('展开全文')).toHaveClass('is-clamped')
 })

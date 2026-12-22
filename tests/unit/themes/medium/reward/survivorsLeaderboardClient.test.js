@@ -28,7 +28,7 @@ test('one browser identity survives module reload; a new run gets a fresh ticket
   await reloaded.beginLeaderboardRun().ticket
   const second = JSON.parse(fetch.mock.calls.at(-1)[1].body)
   expect(first.playerId).toBe(second.playerId)
-  expect(first.season).toBe('endless-v1')
+  expect(first.season).toBe('endless-v2')
   expect(fetch.mock.calls[0][0]).toBe('https://rank.example/v1/runs')
 })
 
@@ -70,7 +70,7 @@ test('format keeps long runs readable and no credentials are sent with board req
   expect(client.formatSurvivalTime(3671234)).toBe('61:11.2')
   fetch.mockResolvedValue(respond({ entries: [] }))
   await client.loadLeaderboard()
-  expect(fetch.mock.calls[0][0]).toContain('season=endless-v1')
+  expect(fetch.mock.calls[0][0]).toContain('season=endless-v2')
   expect(fetch.mock.calls[0][1].credentials).toBe('omit')
 })
 
@@ -90,4 +90,21 @@ test('rank preview follows score tie breakers and never invents a rank below the
     client.estimateLeaderboardRank(score, Array(20).fill(score))
   ).toBeNull()
   expect(client.estimateLeaderboardRank(score, Array(19).fill(score))).toBe(20)
+})
+
+test('a service that has not opened the new season is reported as closed, never as an old-season upload', async () => {
+  fetch.mockResolvedValue({
+    ok: false,
+    status: 409,
+    json: async () => ({ error: '排行榜已换季，请刷新博客。' })
+  })
+  const entry = client.beginLeaderboardRun()
+  entry.result = { durationMs: 1000 }
+  await expect(
+    client.submitLeaderboardRun(entry, '刺猬')
+  ).rejects.toMatchObject({ closed: true })
+  expect(fetch).toHaveBeenCalledTimes(1)
+  fetch.mockResolvedValue(respond({ entries: [] }))
+  await client.loadLeaderboard(client.PAST_SEASON)
+  expect(fetch.mock.calls.at(-1)[0]).toContain('season=endless-v1')
 })

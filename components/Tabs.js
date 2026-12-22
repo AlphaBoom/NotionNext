@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { siteConfig } from '@/lib/config'
+import { useGlobal } from '@/lib/global'
 
 /**
  * Tabs切换标签
@@ -8,6 +9,7 @@ import { siteConfig } from '@/lib/config'
  */
 const Tabs = ({ className, children }) => {
   const [currentTab, setCurrentTab] = useState(0);
+  const { locale } = useGlobal()
 
   const validChildren = children.filter(c => c);
 
@@ -23,7 +25,8 @@ const Tabs = ({ className, children }) => {
             <li key={index}
               className={`${currentTab === index ? 'font-black border-b-2 border-red-600 text-red-600 animate__animated animate__jello' : 'font-extralight cursor-pointer'} text-sm font-sans`}
               onClick={() => setCurrentTab(index)}>
-              {item.key}
+              {/* 只有一种评论系统时，读者不需要知道它的名字 */}
+              {validChildren.length === 1 && locale?.COMMON?.COMMENTS ? locale.COMMON.COMMENTS : item.key}
             </li>
           ))}
         </ul>

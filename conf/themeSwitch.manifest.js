@@ -57,7 +57,7 @@ export const THEME_SWITCH_MANIFEST = {
     name: 'Medium',
     summary: 'Medium 风格阅读体验与排版。',
     palette: [
-      { key: 'MEDIUM_COLOR_PRIMARY', cssVar: '--medium-color-primary', label: '主色', defaultValue: '#4f46e5' }
+      { key: 'MEDIUM_COLOR_PRIMARY', cssVar: '--medium-color-primary', label: '主色', defaultValue: '#2145a8' }
     ]
   },
   matery: {

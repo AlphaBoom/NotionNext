@@ -1,5 +1,6 @@
 /** @jest-environment node */
 import {
+  chooseRemedy,
   chooseUpgrade,
   createRun,
   LIMITS,
@@ -433,11 +434,14 @@ test('fully equipped long runs keep all entity pools bounded with multiple bosse
   equip(run, 'tempest')
   for (let i = 0; i < 60 * 120; i++) {
     stepRun(run, { x: Math.cos(run.time), y: Math.sin(run.time) }, 1 / 60)
-    while (run.phase === 'upgrade') chooseUpgrade(run, run.choices[0].id)
+    while (run.phase === 'upgrade' || run.phase === 'bargain')
+      if (run.phase === 'upgrade') chooseUpgrade(run, run.choices[0].id)
+      else chooseRemedy(run, null)
     for (const [key, limit] of Object.entries(LIMITS))
       expect(run[key].length).toBeLessThanOrEqual(limit)
   }
-  expect(run.time).toBeGreaterThan(719)
+  // Two minutes, less the few frames each fallen boss holds still.
+  expect(run.time).toBeGreaterThan(717)
   expect(run.kills).toBeGreaterThan(0)
   expect(Number.isFinite(run.player.x)).toBe(true)
 })

@@ -2,6 +2,7 @@ import React, { StrictMode, useContext } from 'react'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { GlobalContext } from '@/lib/global'
 import RewardColorScheme from '@/themes/medium/reward/components/RewardColorScheme'
+import { NIGHT_KEY } from '@/themes/medium/reward/lib/rewardState'
 
 jest.mock('@/lib/global', () => ({
   GlobalContext: require('react').createContext()
@@ -33,6 +34,7 @@ const tree = (global, active, key = 'article') => (
 beforeEach(() => {
   document.documentElement.className = 'dark unrelated-class'
   document.documentElement.style.colorScheme = ''
+  localStorage.clear()
   localStorage.setItem('darkMode', 'true')
 })
 
@@ -47,7 +49,13 @@ test('Notion/Prism/comment consumers and root CSS agree, without overwriting nor
     true
   )
   expect(document.documentElement.style.colorScheme).toBe('light')
+  // The switch inside the hidden theme belongs to that theme alone.
   fireEvent.click(screen.getByRole('button'))
+  expect(screen.getByRole('button').textContent).toBe('reader / dark')
+  expect(document.documentElement.classList.contains('dark')).toBe(true)
+  expect(localStorage.getItem(NIGHT_KEY)).toBe('1')
+  fireEvent.click(screen.getByRole('button'))
+  expect(localStorage.getItem(NIGHT_KEY)).toBe('0')
   expect(global.toggleDarkMode).not.toHaveBeenCalled()
   expect(global.updateDarkMode).not.toHaveBeenCalled()
   expect(localStorage.getItem('darkMode')).toBe('true')

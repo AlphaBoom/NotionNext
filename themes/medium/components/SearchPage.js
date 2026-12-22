@@ -81,8 +81,8 @@ export default function SearchPage(props) {
         #theme-medium .medium-search-panel h1 {
           margin: 0 0 20px;
           color: var(--ink);
-          font-size: 24px;
-          font-weight: 600;
+          font-size: clamp(30px, 5vw, 40px);
+          font-weight: 700;
         }
         #theme-medium .medium-search-field {
           display: flex;
@@ -90,17 +90,16 @@ export default function SearchPage(props) {
           gap: 8px;
           min-height: 56px;
           padding: 6px;
-          border: 1px solid var(--line);
-          border-radius: 12px;
-          background: var(--wash);
+          border: 2px solid var(--accent);
+          border-radius: 4px;
+          background: var(--paper);
           transition:
             border-color 150ms,
             box-shadow 150ms;
         }
         #theme-medium .medium-search-field:focus-within {
-          border-color: var(--accent);
           box-shadow: 0 0 0 3px
-            color-mix(in srgb, var(--accent) 15%, transparent);
+            color-mix(in srgb, var(--accent) 22%, transparent);
         }
         #theme-medium .medium-search-icon {
           flex: 0 0 21px;
@@ -152,7 +151,7 @@ export default function SearchPage(props) {
           min-height: 42px;
           padding: 9px 17px;
           border: 1px solid transparent;
-          border-radius: 8px;
+          border-radius: 3px;
           background: var(--accent);
           color: var(--paper);
           font-size: 14px;
@@ -263,54 +262,13 @@ export default function SearchPage(props) {
         #theme-medium .medium-search-highlight {
           padding: 0 0.06em;
           border-radius: 3px;
-          background: #e0ebbb;
-          color: #33432c;
+          background: #ffe1dd;
+          color: #8c1a14;
           font-weight: inherit;
         }
         .dark #theme-medium .medium-search-highlight {
-          background: #455944;
-          color: #f0f6d8;
-        }
-        #theme-medium.medium-newgame .medium-search-page {
-          padding-top: 0;
-        }
-        #theme-medium.medium-newgame .medium-search-field {
-          background: #f0e5fa;
-          border-color: #c3a4d9;
-        }
-        #theme-medium.medium-newgame .medium-search-field:focus-within {
-          border-color: #ad4e95;
-        }
-        #theme-medium.medium-newgame .medium-search-field input {
-          color: #493953;
-        }
-        #theme-medium.medium-newgame .medium-search-field input::placeholder {
-          color: #776180;
-        }
-        #theme-medium.medium-newgame .medium-search-submit {
-          background: #86519f;
-          color: #fffaff;
-        }
-        #theme-medium.medium-newgame .medium-search-count,
-        #theme-medium.medium-newgame .medium-search-feedback {
-          align-self: flex-start;
-          width: fit-content;
-          max-width: 100%;
-          padding: 7px 13px;
-          border: 1px solid #ffffffcc;
-          border-radius: 10px;
-          background: #fffaffed;
-          color: #624477;
-        }
-        #theme-medium.medium-newgame .medium-search-highlight {
-          background: #fff0a3;
-          color: #63406d;
-        }
-        #theme-medium.medium-newgame .medium-search-empty {
-          background: #fffaff;
-          color: #493953;
-          border: 2px solid white;
-          box-shadow: 4px 4px 0 #8e72b633;
+          background: #5c2a3a;
+          color: #ffe1dd;
         }
         @keyframes medium-search-spin {
           to {
@@ -330,7 +288,7 @@ export default function SearchPage(props) {
             padding-top: 24px;
           }
           #theme-medium .medium-search-panel h1 {
-            font-size: 21px;
+            font-size: 30px;
           }
           #theme-medium .medium-search-field {
             gap: 4px;
