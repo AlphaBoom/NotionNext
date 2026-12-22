@@ -1469,16 +1469,17 @@ export default function NewGameTheme({
           --stamp: #cf3f78;
         }
         #theme-medium.medium-newgame .medium-intro-stage {
-          margin-inline: 0;
+          /* Room for the card's offset shadow inside the clipped stage. */
+          margin-inline: 0 -8px;
           background: transparent;
         }
         #theme-medium.medium-newgame .medium-intro-content {
           width: 100%;
-          padding-bottom: 10px;
+          padding: 0 8px 10px 0;
         }
         #theme-medium.medium-newgame .medium-masthead {
           max-width: none;
-          margin: 24px 6px 0 0;
+          margin: 24px 0 0;
           padding: 0 28px 28px;
           clip-path: none;
           border: 3px solid #fff;
@@ -1653,6 +1654,13 @@ export default function NewGameTheme({
         #theme-medium.medium-newgame .medium-taxonomy {
           margin: 28px 5px 24px 0;
           padding: 24px 26px;
+        }
+        #theme-medium.medium-newgame .medium-search-panel .medium-taxonomy {
+          margin: 0;
+          padding: 26px 0 0;
+          border: 0;
+          background: none;
+          box-shadow: none;
         }
         #theme-medium.medium-newgame .medium-not-found {
           margin: 36px auto;

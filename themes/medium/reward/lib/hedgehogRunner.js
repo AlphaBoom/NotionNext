@@ -325,7 +325,9 @@ function collectGate(run, item) {
 }
 // Kept apart from gates and enemies, so packets never change a seeded course.
 function updatePackets(run, dt) {
-  if (run.time >= run.nextPacket) {
+  // Wait for the last gates to move on; a packet must not cover their labels.
+  const clear = !run.items.some(item => item.kind === 'gate' && item.y < 0.2)
+  if (run.time >= run.nextPacket && clear) {
     run.packets.push({
       id: `packet-${Math.round(run.time * 60)}`,
       lane: Math.floor(random(run, 'packetSeed') * 2),
@@ -336,7 +338,7 @@ function updatePackets(run, dt) {
   }
   run.packets = run.packets.filter(packet => {
     const before = packet.y
-    packet.y += 0.2 * dt
+    packet.y += 0.16 * dt
     if (
       before < PLAYER_LINE &&
       packet.y >= PLAYER_LINE &&

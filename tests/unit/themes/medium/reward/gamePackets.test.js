@@ -55,7 +55,7 @@ it('heals a hurt runner, then shields, and ignores the other lane', () => {
     Object.assign(run, change)
     run.packets = [{ id: 'p', lane: run.lane, y: 0.8 }]
     const line = run.packets[0]
-    for (let i = 0; i < 90 && run.packets.includes(line); i++)
+    for (let i = 0; i < 120 && run.packets.includes(line); i++)
       stepRush(run, 1 / 60)
     return run
   }
