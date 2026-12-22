@@ -120,7 +120,7 @@ export function createRun(seed = Date.now(), mode = 'intro') {
       quills: 1,
       pierce: 0,
       orbit: 0,
-      magnet: 65,
+      magnet: 90,
       invincible: 0,
       crit: 0,
       shotSpeed: 410,
@@ -259,6 +259,8 @@ export function release(run) {
   const reach = BURST_REACH + (run.upgrades.fury || 0) * 20
   run.hazards = run.hazards.filter(h => distance(h, p) > reach + 40)
   run.rings = []
+  // Everything it shook loose comes home as well.
+  for (const gem of run.gems) gem.attracted = true
   const power = 6 * (1 + (run.upgrades.fury || 0) * 0.35)
   for (const e of [...run.enemies]) {
     const d = distance(e, p) || 1

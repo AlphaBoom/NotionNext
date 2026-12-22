@@ -1670,7 +1670,7 @@ export default function SecretSurvivors({
         .survivors-combo {
           position: absolute;
           left: 14px;
-          top: 66px;
+          bottom: 62px;
           color: #ffd45e;
           font-size: 13px;
           pointer-events: none;
@@ -1837,6 +1837,12 @@ export default function SecretSurvivors({
           .survivors-heading {
             flex-wrap: wrap;
             gap: 8px;
+            padding: 0 12px 12px;
+          }
+          .survivors-ranking-note,
+          .survivors-footer {
+            padding-right: 12px;
+            padding-left: 12px;
           }
           .survivors-ranking-button {
             padding: 9px 10px;
@@ -1909,6 +1915,7 @@ export default function SecretSurvivors({
             font-size: 16px;
           }
           .survivors-hud .survivors-exit {
+            font-size: 0;
             min-width: 40px;
             justify-content: center;
             gap: 0;

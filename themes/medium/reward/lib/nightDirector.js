@@ -123,7 +123,7 @@ export function direct(run, dt, width, height) {
     const crowd = run.enemies.length < (intro ? 34 : LATE_CROWD)
     if (crowd) for (let i = 0; i < count; i++) spawn(run, width, height)
     const pace = intro
-      ? Math.max(0.3, 0.75 - run.time * 0.005) * (boss ? 1.7 : 1)
+      ? Math.max(0.3, 0.62 - run.time * 0.004) * (boss ? 1.7 : 1)
       : Math.max(0.24, 0.72 - run.wave * 0.03) *
         (boss ? 2.1 : 1.2 - beat * 0.4) *
         (run.calm > 0 ? 3 : 1) *

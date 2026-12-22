@@ -83,7 +83,7 @@ export function gainEnergy(run, amount) {
   if (before < 100 && run.energy === 100) {
     cue(run, 'charged')
     if (!run.taughtBurst)
-      toast(run, '炸毛就绪', '清掉弹幕，推开围上来的', 'gain')
+      toast(run, '炸毛就绪', '推开敌人，清掉弹幕，收回微光', 'gain')
     run.taughtBurst = true
   }
 }
