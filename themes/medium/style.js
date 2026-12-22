@@ -50,7 +50,8 @@ const Style = () => (
     #theme-medium :is(a, button) { -webkit-tap-highlight-color: transparent; transition: color 150ms, background-color 150ms; }
     #theme-medium :is(a, button):focus-visible { outline: 3px solid var(--stamp); outline-offset: 3px; border-radius: 2px; }
     #theme-medium a { text-underline-offset: .22em; }
-    #theme-medium :is(a, button):hover { color: var(--accent); }
+    /* The games colour their own buttons. :where() keeps this rule's weight as it was. */
+    #theme-medium :is(a, button):not(:where(.medium-survivors *, .medium-runner *)):hover { color: var(--accent); }
     #theme-medium sup { margin-left: 3px; font-size: 12px; font-weight: 400; line-height: 0; color: var(--muted); }
     #theme-medium ::selection { background: #cddaff; color: #14224f; }
     #theme-medium .medium-skip-link {
@@ -99,7 +100,7 @@ const Style = () => (
     #theme-medium .medium-layout { position: relative; padding: 0 20px; }
     #theme-medium #container-inner { width: 100%; max-width: 960px; min-height: 65vh; margin: 0 auto; outline: none; padding: 0 0 64px; }
     #theme-medium.medium-full-width #container-inner { max-width: 1440px; }
-    #theme-medium .medium-desktop-toc { display: none; position: absolute; left: calc(50% + 310px); top: 64px; bottom: 64px; width: 210px; }
+    #theme-medium .medium-desktop-toc { display: none; position: absolute; left: calc(50% + 300px); top: 64px; bottom: 64px; width: 200px; }
     #theme-medium .medium-desktop-toc > .medium-catalog { position: sticky; top: 36px; }
 
     #theme-medium .medium-intro-stage {
@@ -565,7 +566,7 @@ const Style = () => (
 
     /* The directory sits beside the text as soon as both fit. */
     @media (min-width: 1200px) {
-      #theme-medium.medium-reading:not(.medium-full-width):has(.medium-desktop-toc) #container-inner { max-width: 780px; margin-left: calc(50% - 530px); }
+      #theme-medium.medium-reading:not(.medium-full-width):has(.medium-desktop-toc) #container-inner { max-width: 730px; margin-left: calc(50% - 480px); }
       #theme-medium .medium-desktop-toc { display: block; }
       #theme-medium:not(.medium-full-width) .medium-mobile-toc { display: none; }
     }

@@ -1719,7 +1719,8 @@ export default function NewGameTheme({
               .medium-full-width
             ):has(.medium-desktop-toc)
             #container-inner {
-            max-width: 820px;
+            max-width: 780px;
+            margin-left: calc(50% - 510px);
           }
         }
         @media (max-width: 767px) {

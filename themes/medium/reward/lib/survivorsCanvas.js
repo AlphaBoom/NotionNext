@@ -135,7 +135,7 @@ export function createRenderer(canvas) {
         // Off-screen packets keep a marker on the edge pointing the way.
         const edge = Math.max(
           Math.abs(dx) / (width / 2 - 26),
-          Math.abs(dy) / (height / 2 - 56),
+          Math.abs(dy) / (height / 2 - 84),
           1
         )
         const x = Math.round(width / 2 + dx / edge),
