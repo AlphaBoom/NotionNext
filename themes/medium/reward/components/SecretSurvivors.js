@@ -775,6 +775,7 @@ export default function SecretSurvivors({
                         type='button'
                         role='radio'
                         aria-checked={kit === item.id}
+                        aria-label={`${item.name}：${item.good}。${item.cost}`}
                         onClick={() => setKit(item.id)}
                       >
                         <strong>
@@ -784,6 +785,11 @@ export default function SecretSurvivors({
                         <em>{item.cost}</em>
                       </button>
                     ))}
+                    {/* Phones show three names and the chosen one's terms. */}
+                    <p className='survivors-kit-detail' aria-hidden='true'>
+                      {KITS.find(item => item.id === kit)?.good}
+                      <em>{KITS.find(item => item.id === kit)?.cost}</em>
+                    </p>
                   </div>
                 )}
                 {hud.mode === 'endless' && best?.seconds > 0 && (
@@ -819,7 +825,9 @@ export default function SecretSurvivors({
                     ? `连续升级 · 还可选择 ${hud.pendingUpgrades} 项`
                     : '长出一点新本事'}
                 </h3>
-                <p>方向键 / WASD 选择，Enter 确认；也可按 1 / 2 / 3。</p>
+                <p className='survivors-keys'>
+                  方向键 / WASD 选择，Enter 确认；也可按 1 / 2 / 3。
+                </p>
                 <div className='survivors-choices'>
                   {hud.choices.map((choice, i) => (
                     <button
@@ -1821,6 +1829,9 @@ export default function SecretSurvivors({
           font-style: normal;
           line-height: 1.6;
         }
+        .survivors-kits .survivors-kit-detail {
+          display: none;
+        }
         .survivors-switch {
           margin-top: 14px;
           padding: 8px 12px;
@@ -1880,8 +1891,37 @@ export default function SecretSurvivors({
             left: 15px;
             top: 12px;
           }
+          .survivors-kits {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+          }
           .survivors-kits button {
-            padding: 9px 12px;
+            min-height: 48px;
+            padding: 9px 6px;
+            text-align: center;
+          }
+          .survivors-kits button :is(span, em) {
+            display: none;
+          }
+          .survivors-kits .survivors-kit-detail {
+            display: block;
+            grid-column: 1 / -1;
+            min-height: 46px;
+            margin: 2px 0 0;
+            color: #dfe8ff;
+            line-height: 1.6;
+          }
+          /* Between waves the counters stand still, so the choices get the
+             room and the button that matters is never below the fold. */
+          [data-phase='ready'] :is(.survivors-hud, .survivors-hero),
+          :is([data-phase='ready'], [data-phase='upgrade'])
+            :is(.survivors-xp-hud, .survivors-overlay-kicker, .survivors-keys) {
+            display: none;
+          }
+          [data-phase='ready'] .survivors-overlay {
+            padding: 20px 14px;
+          }
+          [data-phase='upgrade'] .survivors-overlay {
+            padding-bottom: 16px;
           }
           .survivors-hero {
             width: 52px;
