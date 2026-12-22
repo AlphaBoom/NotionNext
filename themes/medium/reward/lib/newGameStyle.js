@@ -59,13 +59,13 @@ body:has(§) {
 .ng-scene-stickers i { position: absolute; width: 58px; height: 58px; background: center / contain no-repeat; filter: ${STICKER} drop-shadow(4px 5px 0 var(--ng-shade)); animation: ng-sticker-sway 6s ease-in-out infinite alternate; }
 .ng-scene-stickers i:nth-child(1) { left: 4vw; top: 24vh; rotate: -12deg; }
 .ng-scene-stickers i:nth-child(2) { right: 5vw; top: 17vh; rotate: 10deg; animation-delay: -2s; }
-.ng-scene-stickers i:nth-child(3) { left: 9vw; top: 47vh; rotate: 8deg; animation-delay: -4s; }
-.ng-scene-stickers i:nth-child(4) { right: 10vw; top: 42vh; rotate: -9deg; animation-delay: -1s; }
+.ng-scene-stickers i:nth-child(3) { left: 2vw; top: 47vh; rotate: 8deg; animation-delay: -4s; }
+.ng-scene-stickers i:nth-child(4) { right: 2vw; top: 42vh; rotate: -9deg; animation-delay: -1s; }
 .ng-scene-stickers i:nth-child(5) { left: 3vw; top: 84vh; rotate: 14deg; animation-delay: -5s; }
 .ng-scene-stickers i:nth-child(6) { right: 4vw; top: 60vh; rotate: 7deg; animation-delay: -3s; }
-.ng-scene-stickers i:nth-child(7) { left: 11vw; top: 72vh; rotate: -7deg; animation-delay: -2.5s; }
-.ng-scene-stickers i:nth-child(8) { right: 11vw; top: 88vh; rotate: 12deg; animation-delay: -4.5s; }
-@media (max-width: 1240px) { .ng-scene-stickers { display: none; } }
+.ng-scene-stickers i:nth-child(7) { left: 6vw; top: 72vh; rotate: -7deg; animation-delay: -2.5s; }
+.ng-scene-stickers i:nth-child(8) { right: 6vw; top: 88vh; rotate: 12deg; animation-delay: -4.5s; }
+@media (max-width: 1500px) { .ng-scene-stickers { display: none; } }
 /* The card with the character already fills the left side of a wide screen. */
 @media (min-width: 1480px) { .ng-scene-stickers i:nth-child(-n + 3) { display: none; } }
 @keyframes ng-sticker-sway { to { transform: translateY(-16px) rotate(9deg); } }
@@ -100,8 +100,9 @@ body:has(#medium-navigation.is-open) .ng-bunting { opacity: 0; }
 .ng-wordmark::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 40%, #fff1ac 47%, #ff9fd0 52%, transparent 60%) 130% 0 / 260% 100% no-repeat; -webkit-mask: url('${LOGO}') left center / contain no-repeat; mask: url('${LOGO}') left center / contain no-repeat; animation: ng-foil 5s ease-in-out infinite; }
 @keyframes ng-foil { 0%, 30% { background-position: 130% 0; } 75%, 100% { background-position: -60% 0; } }
 .ng-character-panel { bottom: 62px; }
-.ng-hero-echo { position: absolute; inset: 9% -3% -2% 3%; border: 4px solid #fff; border-radius: 26px 7px 26px 7px; background: radial-gradient(circle, #ffffff66 2px, transparent 2.4px) 0 0 / 12px 12px, linear-gradient(145deg, #a8ebdf99, #c3aff499 55%, #fff1ac99); transform: rotate(3deg); box-shadow: 8px 8px 0 #4a2f6a4d; }
+.ng-hero-echo { position: absolute; inset: 9% 1% 0 4%; border: 4px solid #fff; border-radius: 26px 7px 26px 7px; background: radial-gradient(circle, #ffffff66 2px, transparent 2.4px) 0 0 / 12px 12px, linear-gradient(145deg, #a8ebdf99, #c3aff499 55%, #fff1ac99); transform: rotate(3deg); box-shadow: 8px 8px 0 #4a2f6a4d; }
 .ng-hero-art { filter: drop-shadow(2px 0 #fff) drop-shadow(-2px 0 #fff) drop-shadow(0 2px #fff) drop-shadow(0 -2px #fff) drop-shadow(7px 7px 0 #4a2f6a59); }
+.ng-clear-chip { margin-top: 18px; }
 .ng-hero-sticker { animation: ng-sticker-sway 3.4s ease-in-out infinite alternate; }
 .ng-character-number { animation: ng-twinkle 1.8s ease-in-out infinite alternate; }
 @keyframes ng-twinkle { to { transform: scale(1.35) rotate(45deg); } }
@@ -196,7 +197,8 @@ body:has(#medium-navigation.is-open) .ng-bunting { opacity: 0; }
   .ng-progress i { position: absolute; top: 2px; left: 0; width: 26px; height: 26px; background: center / contain no-repeat; filter: ${STICKER.replaceAll('2px', '1px').replaceAll('var(--ng-cut)', '#fff')}; scale: -1 1; animation: ng-read-run linear both; animation-timeline: scroll(root); }
 }
 @keyframes ng-read { from { transform: scaleX(0); } }
-@keyframes ng-read-run { from { translate: 0; } to { translate: calc(100vw - 26px); } }
+/* Off stage until the reader sets out, so it never covers the logo. */
+@keyframes ng-read-run { 0%, 2% { left: 0; opacity: 0; } 5% { opacity: 1; } 100% { left: calc(100% - 28px); } }
 
 /* The archive: candy towers, each with a star on top */
 § .medium-archive-chart { height: 280px; border-width: 4px; padding: 20px 26px 46px; background: radial-gradient(circle, var(--ng-dash) 1.3px, transparent 1.6px) 0 0 / 14px 14px, var(--ng-window); box-shadow: 8px 8px 0 var(--ng-shade); }
