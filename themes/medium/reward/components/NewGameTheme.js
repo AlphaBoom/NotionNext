@@ -1730,6 +1730,13 @@ export default function NewGameTheme({
             max-width: 780px;
             margin-left: calc(50% - 510px);
           }
+          #theme-medium.medium-newgame.medium-reading:not(
+              .medium-full-width
+            ):has(.medium-desktop-toc)
+            .medium-footer {
+            max-width: 780px;
+            margin-left: calc(50% - 510px);
+          }
         }
         @media (max-width: 767px) {
           #theme-medium.medium-newgame .medium-masthead {
