@@ -88,6 +88,16 @@ export default function HomeIntro({ siteInfo, postCount, categoryOptions = [] })
       cancelAnimationFrame(scroll)
     }
   }, [view])
+  useEffect(() => {
+    // Leaving the hidden theme takes its hero away from above an open game;
+    // bring the game back instead of leaving the player among the posts.
+    if (rewardActive || view === 'profile') return
+    const element = content.current
+    const scroll = requestAnimationFrame(() =>
+      element.scrollIntoView?.({ block: 'start', behavior: 'auto' })
+    )
+    return () => cancelAnimationFrame(scroll)
+  }, [rewardActive])
 
   function switchView(next) {
     if (transition.current) return

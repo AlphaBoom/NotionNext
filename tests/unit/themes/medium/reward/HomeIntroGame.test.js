@@ -114,3 +114,17 @@ test('desktop keeps Survivors and a device-mode change safely returns to the pro
     screen.getByRole('button', { name: 'Mobile challenge exit' })
   ).toBeTruthy()
 })
+
+test('leaving the hidden theme during a game brings the game back into view', async () => {
+  desktop = true
+  mockRewardActive = true
+  const { rerender } = render(<HomeIntro />)
+  await open()
+  await act(async () => jest.runOnlyPendingTimers())
+  Element.prototype.scrollIntoView.mockClear()
+  mockRewardActive = false
+  rerender(<HomeIntro />)
+  await act(async () => jest.runOnlyPendingTimers())
+  expect(screen.getByRole('button', { name: 'Desktop game exit' })).toBeTruthy()
+  expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1)
+})
