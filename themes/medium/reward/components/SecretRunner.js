@@ -26,7 +26,12 @@ import {
   rerollRunner
 } from '../lib/runnerUpgrades'
 import { useVictoryReveal } from '../lib/useVictoryReveal'
-import { formatSeconds, readRecords, saveRecord } from '../lib/gameRecords'
+import {
+  formatSeconds,
+  readRecords,
+  saveRecord,
+  saveTrophies
+} from '../lib/gameRecords'
 
 // Only what the page itself shows; the road is drawn straight from the run.
 const snapshot = run => {
@@ -44,6 +49,7 @@ const snapshot = run => {
     kills: run.kills,
     score: run.score,
     bosses: run.bosses,
+    felled: [...run.felled],
     level: run.level,
     xp: run.xp,
     nextXp: run.nextXp,
@@ -101,6 +107,11 @@ export default function SecretRunner({
     // Only the moment a run starts or ends matters, not every frame.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hud.phase])
+  useEffect(() => {
+    if (hud.felled.length) saveTrophies(hud.felled)
+    // One boss at a time is enough; the list itself is rebuilt every frame.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hud.felled.length])
   useEffect(() => {
     setChoiceReady(false)
     if (hud.phase !== 'upgrade') return

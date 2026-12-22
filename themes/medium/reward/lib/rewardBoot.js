@@ -24,7 +24,11 @@ export function rewardBootScript(configTheme) {
 export const rewardBootStyle = `
   html[data-new-game-boot="loading"],
   html[data-new-game-boot="loading"] body {
-    background: #b9a9e7 !important;
+    background: #8a72c8 !important;
+  }
+  html.dark[data-new-game-boot="loading"],
+  html.dark[data-new-game-boot="loading"] body {
+    background: #100d33 !important;
   }
   html[data-new-game-boot="loading"] #__next {
     visibility: hidden !important;

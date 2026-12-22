@@ -24,3 +24,7 @@ export function rewardAfterVictory(phase, current = EMPTY_REWARD) {
   if (current.unlocked) return null
   return phase === 'won' ? { unlocked: true, enabled: true } : null
 }
+
+/** `#new-game` on a Vercel preview address shows the theme without a win. */
+export const isPreviewVisit = ({ hostname, hash }) =>
+  hash === '#new-game' && hostname.endsWith('.vercel.app')

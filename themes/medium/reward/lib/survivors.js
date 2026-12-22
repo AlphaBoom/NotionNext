@@ -86,6 +86,7 @@ export function createRun(seed = Date.now(), mode = 'intro') {
     nextBoss: intro ? 38 : 60,
     nextElite: 30,
     bosses: 0,
+    felled: [],
     phase: 'ready',
     time: 0,
     kills: 0,

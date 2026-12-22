@@ -74,6 +74,7 @@ export function createRunner(mode = 'intro', seed = Date.now()) {
     score: 0,
     gates: 0,
     bosses: 0,
+    felled: [],
     wave: 1,
     level: 1,
     xp: 0,
@@ -525,6 +526,7 @@ function killEnemy(run, enemy) {
   )
   if (boss) {
     run.bosses++
+    if (enemy.boss) run.felled.push(enemy.boss)
     run.rerolls = Math.min(5, run.rerolls + 1)
     run.hp = Math.min(run.maxHp, run.hp + 1)
     run.warnings = run.warnings.filter(w => w.source !== enemy.id)

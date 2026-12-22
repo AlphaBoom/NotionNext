@@ -22,6 +22,10 @@ export function readRecords(storage = globalThis.localStorage) {
   }
 }
 
+/** Tell the hidden theme's board, if it is on screen, to read again. */
+const announce = () =>
+  globalThis.dispatchEvent?.(new globalThis.Event('quill-records'))
+
 /** Keep the better of each figure; returns whether the leading one improved. */
 export function saveRecord(game, result, storage) {
   try {
@@ -32,9 +36,37 @@ export function saveRecord(game, result, storage) {
     for (const key of Object.keys(records[game]))
       records[game][key] = Math.max(records[game][key], whole(result[key]))
     storage.setItem(RECORDS_KEY, JSON.stringify(records))
+    announce()
     return improved
   } catch {
     return false
+  }
+}
+
+// Which named bosses have ever fallen, for the hidden theme's gallery.
+export const TROPHIES_KEY = 'quill-boss-trophies-v1'
+
+export function readTrophies(storage) {
+  try {
+    const saved = JSON.parse(
+      (storage || globalThis.localStorage).getItem(TROPHIES_KEY)
+    )
+    return Array.isArray(saved) ? saved.filter(x => typeof x === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+export function saveTrophies(types, storage) {
+  try {
+    const next = [...new Set([...readTrophies(storage), ...types])]
+    ;(storage || globalThis.localStorage).setItem(
+      TROPHIES_KEY,
+      JSON.stringify(next)
+    )
+    announce()
+  } catch {
+    /* Without storage the gallery simply stays dark. */
   }
 }
 

@@ -2,14 +2,27 @@ import assert from 'node:assert/strict'
 import { installRewardConsole } from '@/themes/medium/reward/lib/rewardConsole'
 import {
   EMPTY_REWARD,
+  isPreviewVisit,
   readReward,
   REWARD_KEY,
   rewardAfterVictory,
   writeReward
 } from '@/themes/medium/reward/lib/rewardState'
-import { createRun, RUN_SECONDS, stepRun } from '@/themes/medium/reward/lib/survivors'
+import {
+  createRun,
+  RUN_SECONDS,
+  stepRun
+} from '@/themes/medium/reward/lib/survivors'
 
 describe('NEW GAME! completion reward', () => {
+  test('the side door exists on preview addresses only', () => {
+    const at = (hostname, hash) => isPreviewVisit({ hostname, hash })
+    assert.equal(at('blog-git-branch.vercel.app', '#new-game'), true)
+    assert.equal(at('blog-git-branch.vercel.app', ''), false)
+    assert.equal(at('notion.alphaboom.cn', '#new-game'), false)
+    assert.equal(at('vercel.app.example.com', '#new-game'), false)
+  })
+
   test('only a completed survival run grants the theme', () => {
     for (const phase of [
       'ready',

@@ -9,8 +9,11 @@ import {
 } from '@/themes/medium/reward/lib/hedgehogRunner'
 import {
   readRecords,
+  readTrophies,
   RECORDS_KEY,
-  saveRecord
+  saveRecord,
+  saveTrophies,
+  TROPHIES_KEY
 } from '@/themes/medium/reward/lib/gameRecords'
 
 beforeEach(() => window.localStorage.clear())
@@ -76,4 +79,13 @@ it('keeps the better result and survives unreadable storage', () => {
   expect(readRecords().night).toEqual({ seconds: 90, kills: 55 })
   window.localStorage.setItem(RECORDS_KEY, '{broken')
   expect(readRecords().rush).toEqual({ score: 0, seconds: 0 })
+})
+
+it('remembers every boss that has fallen and shrugs off a broken list', () => {
+  expect(readTrophies()).toEqual([])
+  saveTrophies(['watcher'])
+  saveTrophies(['watcher', 'hammer'])
+  expect(readTrophies()).toEqual(['watcher', 'hammer'])
+  window.localStorage.setItem(TROPHIES_KEY, '{broken')
+  expect(readTrophies()).toEqual([])
 })

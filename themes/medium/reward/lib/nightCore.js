@@ -170,6 +170,7 @@ function kill(run, enemy) {
   if (boss) {
     run.bossDefeated = true
     run.bosses++
+    if (enemy.boss) run.felled.push(enemy.boss)
     run.player.hp =
       run.mode === 'intro'
         ? run.player.maxHp

@@ -7,7 +7,12 @@ import {
   LEADERBOARD_ENABLED
 } from '../lib/survivorsLeaderboard'
 import { useVictoryReveal } from '../lib/useVictoryReveal'
-import { formatSeconds, readRecords, saveRecord } from '../lib/gameRecords'
+import {
+  formatSeconds,
+  readRecords,
+  saveRecord,
+  saveTrophies
+} from '../lib/gameRecords'
 import { handleMovementKey } from '../lib/survivorsInput'
 import { BOSSES } from '../lib/nightCore'
 import { chooseKit, KITS, REMEDIES } from '../lib/nightRemedies'
@@ -61,6 +66,7 @@ function snapshot(run) {
     mode: run.mode,
     wave: run.wave,
     bosses: run.bosses,
+    felled: [...run.felled],
     time: Math.floor(run.time),
     hp: run.player.hp,
     maxHp: run.player.maxHp,
@@ -129,6 +135,11 @@ export default function SecretSurvivors({
     // Only the moment a run starts or ends matters, not every frame.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hud.phase])
+  useEffect(() => {
+    if (hud.felled.length) saveTrophies(hud.felled)
+    // One boss at a time is enough; the list itself is rebuilt every frame.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hud.felled.length])
   const reward = useVictoryReveal(hud.phase, onVictory, () => close.current())
   useEffect(() => {
     close.current = onClose

@@ -270,47 +270,6 @@ export default function SearchPage(props) {
           background: #5c2a3a;
           color: #ffe1dd;
         }
-        #theme-medium.medium-newgame .medium-search-page {
-          padding-top: 0;
-        }
-        #theme-medium.medium-newgame .medium-search-field {
-          background: #f0e5fa;
-          border-color: #c3a4d9;
-        }
-        #theme-medium.medium-newgame .medium-search-field:focus-within {
-          border-color: #ad4e95;
-        }
-        #theme-medium.medium-newgame .medium-search-field input {
-          color: #493953;
-        }
-        #theme-medium.medium-newgame .medium-search-field input::placeholder {
-          color: #776180;
-        }
-        #theme-medium.medium-newgame .medium-search-submit {
-          background: #86519f;
-          color: #fffaff;
-        }
-        #theme-medium.medium-newgame .medium-search-count,
-        #theme-medium.medium-newgame .medium-search-feedback {
-          align-self: flex-start;
-          width: fit-content;
-          max-width: 100%;
-          padding: 7px 13px;
-          border: 1px solid #ffffffcc;
-          border-radius: 10px;
-          background: #fffaffed;
-          color: #624477;
-        }
-        #theme-medium.medium-newgame .medium-search-highlight {
-          background: #fff0a3;
-          color: #63406d;
-        }
-        #theme-medium.medium-newgame .medium-search-empty {
-          background: #fffaff;
-          color: #493953;
-          border: 2px solid white;
-          box-shadow: 4px 4px 0 #8e72b633;
-        }
         @keyframes medium-search-spin {
           to {
             transform: rotate(360deg);
