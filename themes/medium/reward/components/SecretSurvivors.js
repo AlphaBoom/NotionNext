@@ -1966,7 +1966,9 @@ export default function SecretSurvivors({
             font-size: 22px;
           }
           .survivors-upgrade-tools {
-            flex-wrap: wrap;
+            gap: 12px;
+            margin-top: 10px;
+            text-align: left;
           }
         }
         @media (max-width: 950px) {
