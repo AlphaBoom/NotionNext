@@ -322,7 +322,7 @@ body:has(§) .ng-context-menu { border: 3px solid var(--ng-edge); border-radius:
 .ng-show-confetti i { position: absolute; top: -6vh; left: var(--x); font: normal 22px/1 sans-serif; animation: ng-confetti 2300ms calc(450ms + var(--wait)) cubic-bezier(.3, .3, .7, 1) both; }
 @keyframes ng-confetti { 0% { opacity: 0; transform: none; } 6% { opacity: 1; } 100% { opacity: 1; transform: translate3d(var(--drift), 114vh, 0) rotate(var(--turn)); } }
 .ng-show-parade { position: absolute; z-index: 2; bottom: 8vh; left: 0; width: 100%; height: 72px; }
-.ng-show-parade i { position: absolute; bottom: 0; left: 0; width: clamp(38px, 9vw, 66px); height: clamp(38px, 9vw, 66px); background: center bottom / contain no-repeat; filter: ${STICKER.replaceAll('var(--ng-cut)', '#fff')}; animation: ng-parade 2300ms calc(300ms + (8 - var(--n)) * 85ms) linear both; }
+.ng-show-parade i { position: absolute; bottom: 0; left: 0; width: clamp(38px, 9vw, 66px); height: clamp(38px, 9vw, 66px); background: center bottom / contain no-repeat; filter: ${STICKER.replaceAll('var(--ng-cut)', '#fff')}; animation: ng-parade 1900ms calc(300ms + (8 - var(--n)) * 175ms) linear both; }
 .ng-show-parade i:last-child { scale: -1 1; }
 @keyframes ng-parade { 0% { translate: -16vw 0; } 10%, 30%, 50%, 70%, 90% { transform: translateY(-20px) rotate(7deg); } 0%, 20%, 40%, 60%, 80% { transform: none; } 100% { translate: 104vw 0; transform: none; } }
 [data-show='skipped'] :is(.ng-show-parade, .ng-show-confetti, .ng-show-burst) { opacity: 0; transition: opacity 160ms; }
