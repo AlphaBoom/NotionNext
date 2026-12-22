@@ -126,7 +126,9 @@ export function direct(run, dt, width, height) {
       ? Math.max(0.3, 0.75 - run.time * 0.005) * (boss ? 1.7 : 1)
       : Math.max(0.24, 0.72 - run.wave * 0.03) *
         (boss ? 2.1 : 1.2 - beat * 0.4) *
-        (run.calm > 0 ? 3 : 1)
+        (run.calm > 0 ? 3 : 1) *
+        // The first minute and a half leaves room to learn the feet.
+        (1 + 0.4 * Math.max(0, 1 - run.time / 90))
     run.spawnClock = pace / run.mods.foeCount
   }
   if (run.time >= run.nextBoss) {

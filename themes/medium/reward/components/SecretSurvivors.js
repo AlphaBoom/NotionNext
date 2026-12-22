@@ -167,6 +167,10 @@ export default function SecretSurvivors({
     const taps = new Set()
     const audio = createAudio('night')
     const lean = { x: 0, y: 0 }
+    // A thumb or finger still busy rolling must not answer the next screen.
+    let shownPhase = run.phase,
+      settled = 0
+    const hasty = () => performance.now() < settled
     setSound(soundEnabled())
     setTouch(window.matchMedia('(pointer: coarse)').matches)
     const steering = () => {
@@ -198,6 +202,10 @@ export default function SecretSurvivors({
           level: run.level
         }
         setRankingEntry(leaderboardRun.current)
+      }
+      if (run.phase !== shownPhase) {
+        shownPhase = run.phase
+        settled = performance.now() + 450
       }
       setHud(snapshot(run))
       element.dataset.playerPosition = `${Math.round(run.player.x)},${Math.round(run.player.y)}`
@@ -319,6 +327,13 @@ export default function SecretSurvivors({
       if (rankingDialog.current?.open) return
       if (event.target.closest?.('input, textarea, [contenteditable="true"]'))
         return
+      if (event.code === 'Space' && run.phase !== 'playing') {
+        // Space rolls; elsewhere it only presses buttons, and never scrolls.
+        if (hasty() || !event.target.closest?.('button, summary')) {
+          event.preventDefault()
+          return
+        }
+      }
       if (
         ['upgrade', 'bargain'].includes(run.phase) &&
         event.repeat &&
@@ -373,7 +388,11 @@ export default function SecretSurvivors({
           remedy(run.bargain[Number(event.code.slice(-1)) - 1]?.id || null)
       }
     }
-    const onKeyUp = event => keys.delete(event.code)
+    const onKeyUp = event => {
+      keys.delete(event.code)
+      if (event.code === 'Space' && run.phase !== 'playing' && hasty())
+        event.preventDefault()
+    }
     const onVisibility = () => {
       if (document.hidden) pause()
     }
@@ -400,6 +419,11 @@ export default function SecretSurvivors({
         start()
       },
       upgrade,
+      // Taps land where the skill buttons were a moment ago.
+      tap: action => {
+        if (!hasty() || !window.matchMedia('(pointer: coarse)').matches)
+          action()
+      },
       reroll: () => {
         if (rerollUpgrades(run)) {
           sync()
@@ -802,7 +826,11 @@ export default function SecretSurvivors({
                       type='button'
                       key={choice.id}
                       className={choice.evolution ? 'survivors-evolution' : ''}
-                      onClick={() => actions.current?.upgrade(choice.id)}
+                      onClick={() =>
+                        actions.current?.tap(() =>
+                          actions.current.upgrade(choice.id)
+                        )
+                      }
                     >
                       <span className='survivors-choice-mark'>
                         {choice.mark}
@@ -844,7 +872,11 @@ export default function SecretSurvivors({
                     <button
                       type='button'
                       key={item.id}
-                      onClick={() => actions.current?.remedy(item.id)}
+                      onClick={() =>
+                        actions.current?.tap(() =>
+                          actions.current.remedy(item.id)
+                        )
+                      }
                     >
                       <span className='survivors-choice-mark'>{item.mark}</span>
                       <strong>{item.name}</strong>
@@ -855,7 +887,9 @@ export default function SecretSurvivors({
                   ))}
                   <button
                     type='button'
-                    onClick={() => actions.current?.remedy(null)}
+                    onClick={() =>
+                      actions.current?.tap(() => actions.current.remedy(null))
+                    }
                   >
                     <span className='survivors-choice-mark'>♡</span>
                     <strong>不喝，歇口气</strong>

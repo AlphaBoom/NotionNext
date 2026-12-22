@@ -195,6 +195,8 @@ export default function SecretRunner({
       if (build.current) build.current.open = false
       run.phase = 'playing'
       audio.start()
+      // The start button is about to disappear; keep the keys on the game.
+      panel.current?.focus({ preventScroll: true })
       previous = lastPaint = 0
       sync()
       if (!frame) frame = requestAnimationFrame(tick)
@@ -224,6 +226,7 @@ export default function SecretRunner({
         else {
           previous = lastPaint = 0
           audio.start()
+          panel.current?.focus({ preventScroll: true })
           frame = requestAnimationFrame(tick)
         }
       }
@@ -277,6 +280,12 @@ export default function SecretRunner({
         return
       }
       if (
+        event.key === ' ' &&
+        run.phase !== 'playing' &&
+        !event.target.closest?.('button, summary')
+      ) {
+        event.preventDefault()
+      } else if (
         [' ', 'ArrowUp', 'w'].includes(event.key) &&
         run.phase === 'playing'
       ) {
@@ -422,6 +431,7 @@ export default function SecretRunner({
   return (
     <div
       ref={panel}
+      tabIndex={-1}
       className='medium-runner'
       data-phase={hud.phase}
       data-mode={hud.mode}
@@ -826,6 +836,7 @@ export default function SecretRunner({
           padding: 12px;
           color: #f2f6ff;
           background: #0f1f4d;
+          outline: none;
           border: 1px solid #4a66ad;
           border-radius: 4px;
           font-family: 'Noto Sans SC', sans-serif;
