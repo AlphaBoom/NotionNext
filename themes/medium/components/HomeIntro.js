@@ -75,9 +75,10 @@ export default function HomeIntro({ siteInfo, postCount, categoryOptions = [] })
       if (view === 'profile') avatar.current?.focus({ preventScroll: true })
     }
     const scroll =
-      view === 'mobile'
+      // The hidden theme's hero sits above the stage and pushes it off screen.
+      view === 'mobile' || (view === 'desktop' && rewardActive)
         ? requestAnimationFrame(() =>
-            element.scrollIntoView({ block: 'start', behavior: 'auto' })
+            element.scrollIntoView?.({ block: 'start', behavior: 'auto' })
           )
         : 0
     return () => {
