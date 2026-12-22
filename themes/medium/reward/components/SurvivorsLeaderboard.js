@@ -103,8 +103,8 @@ export default function SurvivorsLeaderboard({ board }) {
           line-height: 1;
         }
         .quill-board-tag {
-          font: 10px monospace;
-          letter-spacing: 0.1em;
+          font: 13px monospace;
+          letter-spacing: 0.04em;
           white-space: nowrap;
         }
         .quill-board-notice {
@@ -128,7 +128,7 @@ export default function SurvivorsLeaderboard({ board }) {
         th {
           padding: 8px 12px;
           color: var(--muted);
-          font-size: 10px;
+          font-size: 13px;
           font-weight: 400;
           white-space: nowrap;
         }
@@ -136,7 +136,7 @@ export default function SurvivorsLeaderboard({ board }) {
           padding: 12px;
           border-bottom: 1px solid var(--line);
           white-space: nowrap;
-          font-size: 12px;
+          font-size: 13px;
         }
         td:first-child {
           width: 54px;
@@ -192,7 +192,7 @@ export default function SurvivorsLeaderboard({ board }) {
           border: 1px solid var(--accent);
           border-radius: 4px;
           color: var(--accent);
-          font-size: 9px;
+          font-size: 13px;
         }
         .quill-self td:first-child {
           box-shadow: inset 3px 0 var(--accent);
@@ -209,7 +209,7 @@ export default function SurvivorsLeaderboard({ board }) {
         .quill-board-footer p {
           margin: 0;
           color: var(--muted);
-          font-size: 11px;
+          font-size: 13px;
           line-height: 1.7;
         }
         button {
@@ -220,7 +220,7 @@ export default function SurvivorsLeaderboard({ board }) {
           color: var(--accent);
           background: var(--paper);
           font: inherit;
-          font-size: 11px;
+          font-size: 13px;
           cursor: pointer;
         }
         button span {
@@ -262,7 +262,7 @@ export default function SurvivorsLeaderboard({ board }) {
         .quill-board-empty p {
           margin: 0;
           color: var(--muted);
-          font-size: 12px;
+          font-size: 13px;
           line-height: 1.7;
         }
         .quill-sr-only {

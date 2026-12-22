@@ -101,6 +101,7 @@ function InteractiveBadge({ info }) {
             showDetails()
           }
         }}>
+        <span className='medium-capsule' aria-hidden='true' />
         {info.label}
       </button>
       {open && <span

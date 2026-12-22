@@ -7,11 +7,13 @@ import {
   LEADERBOARD_ENABLED
 } from '../lib/survivorsLeaderboard'
 import { useVictoryReveal } from '../lib/useVictoryReveal'
+import { formatSeconds, readRecords, saveRecord } from '../lib/gameRecords'
 import { handleMovementKey } from '../lib/survivorsInput'
 import {
   assessPerformance,
   chooseUpgrade,
   createRun,
+  PACKETS,
   rerollUpgrades,
   RUN_SECONDS,
   stepRun
@@ -54,6 +56,7 @@ function snapshot(run) {
     slots: occupiedSlots(run),
     pickupValue: run.pickupFlash > 0 ? run.pickupValue : 0,
     shield: run.player.shield,
+    packet: run.packetNote?.kind || null,
     boss: run.enemies.some(e => e.kind === 'boss' && e.hp > 0)
   }
 }
@@ -86,6 +89,15 @@ export default function SecretSurvivors({
     finished: showResult,
     active: rankingOpen
   })
+  const [best, setBest] = useState(null)
+  const [improved, setImproved] = useState(false)
+  useEffect(() => {
+    if (hud.phase === 'lost' && hud.mode === 'endless')
+      setImproved(saveRecord('night', { seconds: hud.time, kills: hud.kills }))
+    if (['ready', 'lost'].includes(hud.phase)) setBest(readRecords().night)
+    // Only the moment a run starts or ends matters, not every frame.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hud.phase])
   const reward = useVictoryReveal(hud.phase, onVictory, () => close.current())
   useEffect(() => {
     close.current = onClose
@@ -483,6 +495,11 @@ export default function SecretSurvivors({
         {hud.boss && hud.phase === 'playing' && (
           <span className='survivors-boss-warning'>夜巡者出现了</span>
         )}
+        {hud.packet && hud.phase === 'playing' && (
+          <span className='survivors-packet-note' role='status'>
+            <b>{PACKETS[hud.packet].name}</b> {PACKETS[hud.packet].detail}
+          </span>
+        )}
         {hud.phase !== 'playing' && (
           <div className='survivors-overlay'>
             {hud.phase === 'ready' && (
@@ -520,8 +537,13 @@ export default function SecretSurvivors({
                 <p>
                   {hud.mode === 'endless'
                     ? '选择 8 种能力组成构筑。每 30 秒迎战精英，每分钟挑战首领；击败首领回血、吸取经验并补充一次重抽。'
-                    : '移动躲开敌人，飞刺会自动攻击。拾起微光，选择新能力。'}
+                    : '移动躲开敌人，飞刺会自动攻击。拾起微光，选择新能力；白色药包是补给，记得去捡。'}
                 </p>
+                {hud.mode === 'endless' && best?.seconds > 0 && (
+                  <p className='survivors-best'>
+                    最好成绩 {formatSeconds(best.seconds)} · 击退 {best.kills}
+                  </p>
+                )}
                 <button
                   type='button'
                   className='survivors-primary'
@@ -669,6 +691,13 @@ export default function SecretSurvivors({
                   · 击退 {hud.kills} · LV.
                   {hud.level}
                 </p>
+                {hud.mode === 'endless' && best?.seconds > 0 && (
+                  <p className='survivors-best'>
+                    {improved
+                      ? '新的最好成绩！'
+                      : `最好成绩 ${formatSeconds(best.seconds)}`}
+                  </p>
+                )}
                 <div className='survivors-end-actions'>
                   <button
                     type='button'
@@ -845,10 +874,10 @@ export default function SecretSurvivors({
           font-size: 14px;
         }
         .survivors-upgrade-tools > span {
-          color: #b7c8ae;
+          color: #b4c2ec;
         }
         .survivors-upgrade-tools button {
-          border: 1px solid #9aac8f;
+          border: 1px solid #cf2e26;
           padding: 8px 12px;
           white-space: nowrap;
         }
@@ -856,19 +885,19 @@ export default function SecretSurvivors({
           opacity: 0.4;
         }
         .survivors-upgrade-tools button:focus-visible {
-          outline: 2px solid #e7c898;
+          outline: 2px solid #ffb3a8;
           outline-offset: 3px;
         }
         .survivors-choices button.survivors-evolution {
-          border-color: #e7c898;
-          background: #393a28;
+          border-color: #ffb3a8;
+          background: #4a1f3c;
         }
         .survivors-choices button > .survivors-choice-rank {
-          color: #e7c898;
+          color: #ffb3a8;
           margin-bottom: 6px;
         }
         .survivors-xp-hud .survivors-pickup {
-          color: #e7c898;
+          color: #ffb3a8;
         }
         .survivors-countdown {
           display: flex;
@@ -877,14 +906,37 @@ export default function SecretSurvivors({
           gap: 14px;
           min-height: 78px;
           margin: 14px 0;
-          color: #f1d3a0;
+          color: #ffffff;
         }
         .survivors-countdown strong {
           font: 700 58px/1 monospace;
         }
         .medium-survivors {
-          margin: 15px 0 24px;
+          margin: 6px 0 28px;
+          padding: 18px 20px 14px;
+          border-radius: 4px;
+          background: var(--paper);
           color: var(--ink);
+        }
+        .survivors-overlay .survivors-best {
+          color: #ffb3a8;
+          font-weight: 700;
+        }
+        .survivors-packet-note {
+          position: absolute;
+          left: 50%;
+          bottom: 54px;
+          z-index: 2;
+          transform: translateX(-50%);
+          padding: 5px 14px;
+          background: #ffffff;
+          color: #14224f;
+          font-size: 14px;
+          white-space: nowrap;
+          pointer-events: none;
+        }
+        .survivors-packet-note b {
+          color: #cf2e26;
         }
         .survivors-heading {
           display: flex;
@@ -895,8 +947,8 @@ export default function SecretSurvivors({
         }
         .survivors-kicker {
           color: var(--muted);
-          font: 9px monospace;
-          letter-spacing: 0.18em;
+          font: 13px monospace;
+          letter-spacing: 0.04em;
         }
         .survivors-ranking-button {
           flex-shrink: 0;
@@ -911,7 +963,7 @@ export default function SecretSurvivors({
         .survivors-ranking-button small {
           margin-left: 8px;
           color: var(--muted);
-          font: 10px monospace;
+          font: 13px monospace;
         }
         .survivors-ranking-button:hover,
         .survivors-ranking-button:focus-visible {
@@ -951,22 +1003,22 @@ export default function SecretSurvivors({
         }
         .survivors-ranking-heading h3 {
           margin: 0;
-          font-family: 'Noto Serif SC', serif;
+          font-family: inherit;
           font-size: 28px;
           font-weight: 500;
         }
         .survivors-ranking-heading h3 span {
           margin-left: 12px;
           font-family: inherit;
-          font-size: 12px;
+          font-size: 13px;
           color: var(--muted);
         }
         .survivors-ranking-kicker {
           display: block;
           margin-bottom: 8px;
           color: var(--accent);
-          font: 9px monospace;
-          letter-spacing: 0.13em;
+          font: 13px monospace;
+          letter-spacing: 0.04em;
         }
         .survivors-ranking-close {
           display: grid;
@@ -992,15 +1044,15 @@ export default function SecretSurvivors({
         }
         .survivors-heading h2 {
           font:
-            500 23px 'Noto Serif SC',
-            serif;
+            500 23px 'Noto Sans SC',
+            sans-serif;
           margin-top: 3px;
         }
         .survivors-heading h2 span {
           margin-left: 10px;
           color: var(--muted);
-          font: 9px monospace;
-          letter-spacing: 0.13em;
+          font: 13px monospace;
+          letter-spacing: 0.04em;
         }
         .survivors-hud {
           position: absolute;
@@ -1013,32 +1065,32 @@ export default function SecretSurvivors({
           align-items: flex-start;
           gap: 12px;
           pointer-events: none;
-          color: #e8ebd8;
+          color: #f2f6ff;
           font: 12px monospace;
           font-variant-numeric: tabular-nums;
         }
         .survivors-stat {
           padding: 8px 11px;
-          background: #102019e8;
-          border: 1px solid #72866a66;
+          background: #0a1533e8;
+          border: 1px solid #6f8bd666;
         }
         .survivors-hud small {
-          color: #a0b198;
-          font-size: 10px;
+          color: #aebcea;
+          font-size: 13px;
         }
         .survivors-health {
-          color: #e3b899;
+          color: #ffb3a8;
           min-width: 92px;
         }
         .survivors-health-track {
           height: 3px;
           margin-top: 6px;
-          background: #435140;
+          background: #2b3f7d;
         }
         .survivors-health-track span {
           display: block;
           height: 100%;
-          background: #d8a78b;
+          background: #ff7f72;
           transition: width 120ms;
         }
         .survivors-clock {
@@ -1056,14 +1108,14 @@ export default function SecretSurvivors({
         }
         .survivors-combat b {
           font-weight: 400;
-          color: #e4d594;
+          color: #ffffff;
         }
         .survivors-hud button {
           pointer-events: auto;
           width: 30px;
           height: 30px;
-          color: #e8ebd8;
-          border: 1px solid #72866a88;
+          color: #f2f6ff;
+          border: 1px solid #6f8bd688;
           cursor: pointer;
         }
         .survivors-hud .survivors-exit {
@@ -1075,8 +1127,8 @@ export default function SecretSurvivors({
           gap: 7px;
         }
         .survivors-hud button:not(:disabled):is(:hover, :focus-visible) {
-          background: #435140;
-          outline: 1px solid #d9d8b3;
+          background: #2b3f7d;
+          outline: 1px solid #ffffff;
           outline-offset: 2px;
         }
         .survivors-end-actions {
@@ -1103,30 +1155,30 @@ export default function SecretSurvivors({
           align-items: center;
           gap: 12px;
           padding: 8px 10px;
-          background: #102019d9;
-          color: #c9d8ad;
+          background: #0a1533d9;
+          color: #c9d8ff;
           pointer-events: none;
-          font: 10px monospace;
+          font: 13px monospace;
         }
         .survivors-xp-hud small {
-          color: #a0b198;
+          color: #aebcea;
           min-width: 42px;
           text-align: right;
         }
         .survivors-xp {
           flex: 1;
           height: 5px;
-          background: #344537;
+          background: #25376f;
         }
         .survivors-xp span {
           display: block;
           height: 100%;
-          background: #b3cf88;
+          background: #9fe0d6;
           transition: width 150ms linear;
         }
         .survivors-arena {
           position: relative;
-          background: #172720;
+          background: #0d1a40;
           overflow: hidden;
         }
         canvas {
@@ -1137,7 +1189,7 @@ export default function SecretSurvivors({
           image-rendering: pixelated;
         }
         canvas:focus-visible {
-          box-shadow: inset 0 0 0 1px #bed4b0;
+          box-shadow: inset 0 0 0 1px #9db7ff;
         }
         .survivors-overlay {
           position: absolute;
@@ -1149,8 +1201,8 @@ export default function SecretSurvivors({
           z-index: 2;
           padding: 70px 22px 48px;
           overflow-y: auto;
-          background: #172720ed;
-          color: #e7e8d5;
+          background: #0d1a40ed;
+          color: #f2f6ff;
           text-align: center;
         }
         .survivors-hero {
@@ -1159,20 +1211,20 @@ export default function SecretSurvivors({
           margin-bottom: 8px;
         }
         .survivors-overlay-kicker {
-          font: 9px monospace !important;
-          letter-spacing: 0.2em;
-          color: #91a58d !important;
+          font: 13px monospace !important;
+          letter-spacing: 0.04em;
+          color: #9db2ec !important;
           margin: 0 0 12px !important;
         }
         .survivors-overlay h3 {
           font:
-            500 26px 'Noto Serif SC',
-            serif;
+            500 26px 'Noto Sans SC',
+            sans-serif;
           letter-spacing: 0.04em;
         }
         .survivors-overlay p {
           font-size: 14px;
-          color: #a1b1a1;
+          color: #b4c2ec;
           margin: 12px 0 0;
         }
         .survivors-primary {
@@ -1182,16 +1234,16 @@ export default function SecretSurvivors({
           min-width: 150px;
           padding: 11px 20px;
           margin-top: 24px;
-          border: 1px solid #9aac8f;
-          color: #e7e8d5;
-          font-size: 12px;
+          border: 1px solid #cf2e26;
+          color: #f2f6ff;
+          font-size: 13px;
           cursor: pointer;
-          background: #293e30;
+          background: #cf2e26;
         }
         .survivors-primary:hover,
         .survivors-primary:focus-visible {
-          background: #40583f;
-          outline: 1px solid #d7dfb9;
+          background: #e04a40;
+          outline: 1px solid #ffffff;
           outline-offset: 4px;
         }
         .survivors-choices {
@@ -1204,8 +1256,8 @@ export default function SecretSurvivors({
         .survivors-choices button {
           position: relative;
           padding: 16px;
-          background: #21372b;
-          border: 1px solid #516b51;
+          background: #182a63;
+          border: 1px solid #4a66ad;
           text-align: left;
           cursor: pointer;
           transition: transform 100ms;
@@ -1213,12 +1265,12 @@ export default function SecretSurvivors({
         .survivors-choices button:hover,
         .survivors-choices button:focus-visible {
           transform: translateY(-4px);
-          background: #304834;
-          outline: 1px solid #c8d4af;
+          background: #233b85;
+          outline: 1px solid #c9d8ff;
         }
         .survivors-choice-mark {
           display: block;
-          color: #c8d4af;
+          color: #c9d8ff;
           font-size: 24px;
           margin-bottom: 12px;
         }
@@ -1230,7 +1282,7 @@ export default function SecretSurvivors({
         }
         .survivors-choices button > span:not(.survivors-choice-mark) {
           display: block;
-          color: #a1b1a1;
+          color: #b4c2ec;
           font-size: 14px;
           line-height: 1.6;
         }
@@ -1238,28 +1290,28 @@ export default function SecretSurvivors({
           position: absolute;
           right: 12px;
           top: 12px;
-          color: #80947a;
-          font: 10px monospace;
+          color: #8fa3dd;
+          font: 13px monospace;
         }
         .survivors-footer {
           display: flex;
           justify-content: space-between;
           gap: 12px;
           color: var(--muted);
-          font-size: 10px;
+          font-size: 13px;
           padding-top: 12px;
         }
         kbd {
-          font: 10px monospace;
+          font: 13px monospace;
         }
         .survivors-boss-warning {
           position: absolute;
           left: 50%;
           top: 66px;
           transform: translateX(-50%);
-          color: #ecc4a6;
-          font-size: 11px;
-          letter-spacing: 0.2em;
+          color: #ffb3a8;
+          font-size: 13px;
+          letter-spacing: 0.04em;
           pointer-events: none;
         }
         @media (max-width: 950px) {

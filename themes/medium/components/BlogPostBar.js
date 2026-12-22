@@ -1,29 +1,14 @@
 import { useGlobal } from '@/lib/global'
 
-/**
- * 文章列表上方嵌入
- * @param {*} props
- * @returns
- */
-export default function BlogPostBar(props) {
-  const { tag, category } = props
+/** 分类、标签列表页的标题 */
+export default function BlogPostBar({ tag, category, postCount }) {
   const { locale } = useGlobal()
-
-  if (tag) {
-    return (
-      <div className='flex items-center text-xl py-8'>
-        <i className='mr-2 fas fa-tag' />
-        {locale.COMMON.TAGS}:{tag}
-      </div>
-    )
-  } else if (category) {
-    return (
-      <div className='flex items-center text-xl py-8'>
-        <i className='mr-2 fas fa-th' />
-        {locale.COMMON.CATEGORY}:{category}
-      </div>
-    )
-  } else {
-    return <></>
-  }
+  const name = tag || category
+  if (!name) return null
+  return (
+    <header className='medium-list-heading'>
+      <p>{tag ? locale.COMMON.TAGS : locale.COMMON.CATEGORY}</p>
+      <h1>{name}{postCount > 0 && <span>{postCount} 篇</span>}</h1>
+    </header>
+  )
 }

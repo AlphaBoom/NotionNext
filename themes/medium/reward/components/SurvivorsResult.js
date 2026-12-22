@@ -150,11 +150,11 @@ export default function SurvivorsResult({
         }
         .quill-eyebrow {
           color: var(--accent);
-          font: 10px monospace;
-          letter-spacing: 0.18em;
+          font: 13px monospace;
+          letter-spacing: 0.04em;
         }
         .quill-result-badge {
-          font-size: 10px;
+          font-size: 13px;
           color: var(--accent);
           padding: 3px 9px;
           border-radius: 20px;
@@ -192,7 +192,7 @@ export default function SurvivorsResult({
           display: flex;
           align-items: baseline;
           gap: 6px;
-          font-size: 11px;
+          font-size: 13px;
         }
         dt {
           color: var(--muted);
@@ -215,18 +215,18 @@ export default function SurvivorsResult({
         }
         .quill-result-rank > span {
           color: var(--muted);
-          font-size: 11px;
+          font-size: 13px;
         }
         .quill-result-rank strong {
           font: 500 46px/1.2 monospace;
           letter-spacing: -0.07em;
         }
         .quill-result-rank small {
-          font-size: 10px;
+          font-size: 13px;
         }
         .quill-result .quill-result-note {
           margin: 0 0 12px;
-          font-size: 12px;
+          font-size: 13px;
           line-height: 1.6;
           color: var(--muted);
         }
@@ -274,13 +274,13 @@ export default function SurvivorsResult({
         .quill-result .quill-privacy {
           margin: 7px 0 0;
           color: var(--muted);
-          font-size: 10px;
+          font-size: 13px;
           line-height: 1.5;
         }
         .quill-result .quill-upload-error {
           margin: 8px 0 0;
           color: var(--accent);
-          font-size: 12px;
+          font-size: 13px;
         }
         .quill-result-actions {
           display: flex;
@@ -296,7 +296,7 @@ export default function SurvivorsResult({
           border: 0;
           background: transparent;
           color: var(--muted);
-          font-size: 12px;
+          font-size: 13px;
         }
         .quill-result-actions .quill-details {
           color: var(--accent);

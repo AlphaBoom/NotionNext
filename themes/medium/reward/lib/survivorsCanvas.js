@@ -53,11 +53,11 @@ export function createRenderer(canvas) {
   if (!ctx) return null
   const sprites = {
     hero: sprite(HEDGEHOG, HEDGEHOG_COLORS),
-    blob: sprite(BLOB, { 1: '#192a25', 2: '#82977a', 3: '#dbe6c3' }),
-    moth: sprite(MOTH, { 1: '#efd6ba', 2: '#b58683' }),
-    charger: sprite(MOTH, { 1: '#ffe3c1', 2: '#d86960' }),
-    tank: sprite(BLOB, { 1: '#242538', 2: '#7a85b1', 3: '#e0e4ff' }),
-    boss: sprite(BOSS, { 1: '#e9e6c9', 2: '#1b2421', 3: '#bd7966' })
+    blob: sprite(BLOB, { 1: '#0d1a40', 2: '#6fb7a8', 3: '#d3f1ea' }),
+    moth: sprite(MOTH, { 1: '#f3e2ff', 2: '#b48fe0' }),
+    charger: sprite(MOTH, { 1: '#ffe1dd', 2: '#ff6a5e' }),
+    tank: sprite(BLOB, { 1: '#131d45', 2: '#8aa0ea', 3: '#eef2ff' }),
+    boss: sprite(BOSS, { 1: '#ffffff', 2: '#2a0d1c', 3: '#e0463c' })
   }
   let width = 900,
     height = 400,
@@ -74,7 +74,7 @@ export function createRenderer(canvas) {
     },
     draw(run, reducedMotion) {
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
-      ctx.fillStyle = '#172720'
+      ctx.fillStyle = '#0d1a40'
       ctx.fillRect(0, 0, width, height)
       const p = run.player,
         ox = width / 2 - p.x,
@@ -94,16 +94,16 @@ export function createRenderer(canvas) {
           const n = Math.abs(Math.sin(x * 12.9 + y * 7.3))
           const sx = Math.round(x + ox + n * 20),
             sy = Math.round(y + oy + n * 18)
-          ctx.fillStyle = n > 0.6 ? '#304237' : '#25372d'
+          ctx.fillStyle = n > 0.6 ? '#2b437f' : '#1b2f66'
           ctx.fillRect(sx, sy, 2, 5)
           ctx.fillRect(sx - 3, sy + 2, 3, 1)
           if (n > 0.9) {
-            ctx.fillStyle = '#657561'
+            ctx.fillStyle = '#cf5a55'
             ctx.fillRect(sx + 2, sy - 1, 2, 2)
           }
         }
       }
-      ctx.strokeStyle = '#78988130'
+      ctx.strokeStyle = '#8fb0ff30'
       ctx.lineWidth = 1
       ctx.beginPath()
       ctx.ellipse(width / 2, height / 2 + 8, 27, 12, 0, 0, Math.PI * 2)
@@ -114,19 +114,47 @@ export function createRenderer(canvas) {
         if (x < -10 || x > width + 10 || y < -10 || y > height + 10) continue
         const large = gem.value >= 5
         const size = large ? 8 : 5
-        ctx.fillStyle = large ? '#e7c898' : '#b6d5b0'
+        ctx.fillStyle = large ? '#ffb3a8' : '#9fe0d6'
         ctx.beginPath()
         ctx.moveTo(x, y - size)
         ctx.lineTo(x + size * 0.65, y)
         ctx.lineTo(x, y + size)
         ctx.lineTo(x - size * 0.65, y)
         ctx.fill()
-        ctx.fillStyle = '#e4efc9'
+        ctx.fillStyle = '#f4fbff'
         ctx.fillRect(x - 1, y - 2, 1, 3)
         if (large) {
           ctx.font = '12px monospace'
           ctx.textAlign = 'center'
           ctx.fillText(String(gem.value), x, y - 11)
+        }
+      }
+      for (const packet of run.packets || []) {
+        const dx = packet.x + ox - width / 2,
+          dy = packet.y + oy - height / 2
+        // Off-screen packets keep a marker on the edge pointing the way.
+        const edge = Math.max(
+          Math.abs(dx) / (width / 2 - 26),
+          Math.abs(dy) / (height / 2 - 56),
+          1
+        )
+        const x = Math.round(width / 2 + dx / edge),
+          y = Math.round(height / 2 + dy / edge)
+        ctx.globalAlpha = packet.life < 3 && !reducedMotion ? 0.55 : 1
+        ctx.fillStyle = '#ffffff'
+        ctx.fillRect(x - 10, y - 13, 20, 26)
+        ctx.fillStyle = '#c9d8ff'
+        ctx.fillRect(x - 10, y - 13, 20, 5)
+        ctx.fillStyle = '#cf2e26'
+        ctx.fillRect(x - 2, y - 5, 4, 14)
+        ctx.fillRect(x - 7, y, 14, 4)
+        ctx.globalAlpha = 1
+        if (edge === 1) {
+          ctx.strokeStyle = '#ffffff70'
+          ctx.lineWidth = 2
+          ctx.beginPath()
+          ctx.arc(x, y, 22, 0, (Math.PI * 2 * packet.life) / 14)
+          ctx.stroke()
         }
       }
       for (const enemy of run.enemies) {
@@ -156,7 +184,7 @@ export function createRenderer(canvas) {
         )
         ctx.globalAlpha = 1
         if (enemy.warning > 0) {
-          ctx.strokeStyle = enemy.kind === 'boss' ? '#efb77e' : '#ff8c80'
+          ctx.strokeStyle = enemy.kind === 'boss' ? '#ffb3a8' : '#ff8c80'
           ctx.lineWidth = 2
           ctx.setLineDash([5, 5])
           ctx.beginPath()
@@ -174,15 +202,15 @@ export function createRenderer(canvas) {
               ? '#d8f5ff'
               : enemy.slow > 0
                 ? '#89c4e5'
-                : '#e7c898'
+                : '#ffb3a8'
           ctx.strokeRect(x - size / 2 - 2, y - size / 2 - 2, size + 4, size + 4)
         }
         if (enemy.kind === 'boss' || enemy.elite || enemy.hp < enemy.maxHp) {
           const barWidth = enemy.kind === 'boss' ? 56 : size
           const barY = y - size / 2 - 8
-          ctx.fillStyle = '#433a32'
+          ctx.fillStyle = '#20305f'
           ctx.fillRect(x - barWidth / 2, barY, barWidth, 3)
-          ctx.fillStyle = '#d6947a'
+          ctx.fillStyle = '#ff7f72'
           ctx.fillRect(
             x - barWidth / 2,
             barY,
@@ -192,11 +220,11 @@ export function createRenderer(canvas) {
         }
       }
       for (const hazard of run.hazards) {
-        ctx.fillStyle = '#f3ad76'
+        ctx.fillStyle = '#ff8a7d'
         ctx.beginPath()
         ctx.arc(hazard.x + ox, hazard.y + oy, 5, 0, Math.PI * 2)
         ctx.fill()
-        ctx.strokeStyle = '#512e24'
+        ctx.strokeStyle = '#4a1220'
         ctx.stroke()
       }
       for (const effect of run.effects) {
@@ -205,7 +233,7 @@ export function createRenderer(canvas) {
             ? '#c7d9ff'
             : effect.kind === 'ice'
               ? '#a9e8f5'
-              : '#e7c898'
+              : '#ffb3a8'
         ctx.lineWidth = effect.kind === 'lightning' ? 2 : 3
         ctx.globalAlpha = Math.min(0.8, effect.life * 3)
         ctx.beginPath()
@@ -228,24 +256,32 @@ export function createRenderer(canvas) {
       }
       ctx.globalAlpha = 1
       if (p.shield) {
-        ctx.strokeStyle = '#bbd7ac'
+        ctx.strokeStyle = '#a8d8ff'
         ctx.lineWidth = 2
         ctx.beginPath()
         ctx.arc(width / 2, height / 2, 27, 0, Math.PI * 2)
         ctx.stroke()
       }
-      ctx.strokeStyle = '#f1d3a0'
-      ctx.lineWidth = 2
+      ctx.strokeStyle = '#ffffff'
+      ctx.lineWidth = 3
       ctx.beginPath()
       for (const shot of run.shots) {
         ctx.moveTo(shot.x + ox, shot.y + oy)
         ctx.lineTo(shot.x + ox - shot.vx * 0.024, shot.y + oy - shot.vy * 0.024)
       }
       ctx.stroke()
+      // The leading half is red, so every quill reads as a small capsule.
+      ctx.strokeStyle = '#ff7f72'
+      ctx.beginPath()
+      for (const shot of run.shots) {
+        ctx.moveTo(shot.x + ox, shot.y + oy)
+        ctx.lineTo(shot.x + ox - shot.vx * 0.012, shot.y + oy - shot.vy * 0.012)
+      }
+      ctx.stroke()
       for (const orb of orbitPositions(run)) {
-        ctx.fillStyle = '#be9975'
+        ctx.fillStyle = '#cf2e26'
         ctx.fillRect(orb.x + ox - 5, orb.y + oy - 6, 10, 12)
-        ctx.fillStyle = '#e7c898'
+        ctx.fillStyle = '#ffb3a8'
         ctx.fillRect(orb.x + ox - 2, orb.y + oy - 4, 3, 7)
       }
       const bob = p.moving && !reducedMotion ? Math.sin(run.time * 22) * 1.5 : 0
@@ -263,7 +299,7 @@ export function createRenderer(canvas) {
         }
       ctx.globalAlpha = 1
       // A restrained vignette; no screen shake or flashing during combat.
-      ctx.fillStyle = '#101c2430'
+      ctx.fillStyle = '#08123030'
       ctx.fillRect(0, 0, width, 8)
       ctx.fillRect(0, height - 8, width, 8)
     }

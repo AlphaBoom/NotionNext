@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react'
 import { siteConfig } from '@/lib/config'
+import { formatSeconds, readRecords } from '../lib/gameRecords'
 import RewardPlayground from './RewardPlayground'
 
 const ART = '/images/new-game/hifumi-soujirou.webp'
@@ -32,6 +34,9 @@ function Wordmark() {
 }
 
 export function NewGameHero() {
+  const [records, setRecords] = useState(null)
+  useEffect(() => setRecords(readRecords()), [])
+
   return (
     <section className='ng-hero' aria-label='NEW GAME! 隐藏主题已解锁'>
       <div className='ng-hero-geometry' aria-hidden='true'>
@@ -70,6 +75,22 @@ export function NewGameHero() {
           <br />
           游戏、动画，还有我的日常，都在这里。
         </p>
+        {(records?.night.seconds > 0 || records?.rush.score > 0) && (
+          <dl className='ng-save-data' aria-label='最好成绩'>
+            {records.night.seconds > 0 && (
+              <div>
+                <dt>刺猬夜行 · 最好成绩</dt>
+                <dd>{formatSeconds(records.night.seconds)}</dd>
+              </div>
+            )}
+            {records.rush.score > 0 && (
+              <div>
+                <dt>刺猬跑道 · 最好成绩</dt>
+                <dd>{records.rush.score} 分</dd>
+              </div>
+            )}
+          </dl>
+        )}
         <span className='ng-clear-chip'>
           HIDDEN THEME <b>UNLOCKED!</b>
         </span>
@@ -314,7 +335,7 @@ export default function NewGameTheme({
           display: block;
           margin-top: 5px;
           color: #e9d5f2;
-          font: 8px/1.3 monospace;
+          font: 12px/1.3 monospace;
           letter-spacing: 0.15em;
           text-shadow: none;
         }
@@ -422,86 +443,6 @@ export default function NewGameTheme({
         #theme-medium.medium-newgame .medium-home-intro {
           padding-top: 28px;
         }
-        #theme-medium.medium-newgame .medium-masthead {
-          min-height: 130px;
-          padding: 17px 26px;
-          margin: 24px 0 18px;
-          border: 2px solid #fff;
-          border-radius: 19px;
-          background: linear-gradient(110deg, #fff1fa, #f0e6ff 66%, #f7dcec);
-          box-shadow: 5px 5px 0 #9576bd4d;
-        }
-        #theme-medium.medium-newgame .medium-masthead h1 {
-          font:
-            700 28px 'Noto Sans SC',
-            sans-serif;
-          color: #92385f;
-        }
-        #theme-medium.medium-newgame .medium-eyebrow {
-          color: #795375;
-          margin-bottom: 6px;
-        }
-        #theme-medium.medium-newgame .medium-bio {
-          margin-top: 7px;
-          font-size: 12px;
-          color: #624977;
-        }
-        #theme-medium.medium-newgame .medium-portrait {
-          flex-basis: 108px;
-          width: 108px;
-          height: 108px;
-          border-radius: 50%;
-          background: radial-gradient(
-            circle,
-            #f8a8d977,
-            #bc9cf044 52%,
-            transparent 72%
-          );
-        }
-        #theme-medium.medium-newgame .medium-portrait-frame {
-          padding: 5px;
-          border: 1px solid #fce4ff;
-          background: linear-gradient(135deg, #edb6eb, #ba9bdf 55%, #f3b7cb);
-          box-shadow:
-            0 0 0 3px #c798de33,
-            0 5px 22px #9c6bbe55;
-        }
-        #theme-medium.medium-newgame
-          .medium-portrait-frame:is(:hover, :focus-visible) {
-          box-shadow:
-            0 0 0 5px #dc95d844,
-            0 5px 30px #b078cf88;
-        }
-        #theme-medium.medium-newgame .medium-avatar,
-        #theme-medium.medium-newgame .medium-avatar-monogram {
-          width: 70px;
-          height: 70px;
-        }
-        #theme-medium.medium-newgame .medium-portrait-orbit {
-          border-color: #ed86ab;
-        }
-        #theme-medium.medium-newgame .medium-topics {
-          gap: 10px 14px;
-          border: 2px solid white;
-          border-radius: 15px;
-          background: #fff7fd;
-          padding: 12px 18px;
-          margin-bottom: 25px;
-          color: #624977;
-        }
-        #theme-medium.medium-newgame .medium-topics-label {
-          color: #624977;
-        }
-        #theme-medium.medium-newgame .medium-topics a {
-          padding: 5px 10px;
-          border-radius: 8px;
-          background: #eee2f5;
-          color: #624977;
-        }
-        #theme-medium.medium-newgame .medium-topics a:hover {
-          background: #68487f;
-          color: white;
-        }
         #theme-medium.medium-newgame .medium-post {
           position: relative;
           padding: 28px;
@@ -535,12 +476,6 @@ export default function NewGameTheme({
           border-radius: 10px;
           border: 3px solid #f1e4f3;
           transform: rotate(2deg);
-        }
-        #theme-medium.medium-newgame .medium-post-tags a {
-          padding: 2px 6px;
-          background: #f6f1f7;
-          border-radius: 0;
-          color: #936087;
         }
         #theme-medium.medium-newgame .medium-article-header {
           padding: 29px 27px;
@@ -657,68 +592,6 @@ export default function NewGameTheme({
           padding: 30px 0 8px;
           margin-bottom: 18px;
         }
-        #theme-medium.medium-newgame .medium-archive-group {
-          /* Theme-console utility colors use !important; give them this palette too. */
-          --medium-console-text-secondary: #493953;
-          padding: 23px 26px;
-          margin-bottom: 20px;
-          border: 2px solid #fff;
-          border-radius: 20px;
-          background: #fffaff;
-          box-shadow: 5px 5px 0 #8e72b633;
-        }
-        #theme-medium.medium-newgame .medium-archive-month {
-          display: flex;
-          align-items: center;
-          gap: 12px;
-          padding: 0 0 14px;
-          color: #65427f;
-          font: 700 22px/1.4 monospace;
-          letter-spacing: 0.04em;
-        }
-        #theme-medium.medium-newgame .medium-archive-month::before {
-          content: '✦';
-          color: #a45584;
-          font-size: 19px;
-        }
-        #theme-medium.medium-newgame .medium-archive-list {
-          border-top: 1px dashed #d7bfdf;
-          padding-top: 8px;
-        }
-        #theme-medium.medium-newgame .medium-archive-row {
-          padding: 0;
-          border: 0;
-          border-radius: 9px;
-          transform: none;
-          transition: background-color 150ms;
-        }
-        #theme-medium.medium-newgame
-          .medium-archive-row:has(a:is(:hover, :focus-visible)) {
-          background: #f2e7f8;
-        }
-        #theme-medium.medium-newgame .medium-archive-entry {
-          display: flex;
-          align-items: baseline;
-          gap: 16px;
-          padding: 10px 8px;
-        }
-        #theme-medium.medium-newgame .medium-archive-date {
-          --medium-console-text-secondary: #776180;
-          flex: 0 0 94px;
-          color: #776180;
-          font: 12px/1.8 monospace;
-        }
-        #theme-medium.medium-newgame .medium-archive-link {
-          color: #493953;
-          font-size: 15px;
-          font-weight: 500;
-          line-height: 1.8;
-        }
-        #theme-medium.medium-newgame
-          .medium-archive-link:is(:hover, :focus-visible) {
-          --medium-console-text-secondary: #81345f;
-          color: #81345f;
-        }
         #theme-medium.medium-newgame .medium-search-panel {
           margin-top: 30px;
           padding: 24px;
@@ -727,48 +600,6 @@ export default function NewGameTheme({
           background: #fffaff;
           color: #493953;
           box-shadow: 5px 5px 0 #8e72b633;
-        }
-        #theme-medium.medium-newgame #category-list > .flex {
-          gap: 8px;
-        }
-        #theme-medium.medium-newgame
-          :is(.medium-category-link, .medium-tag-link) {
-          --medium-console-text-secondary: #624477;
-          --medium-console-primary: #68487f;
-          --medium-console-primary-hover: #68487f;
-          align-self: flex-start;
-          padding: 6px 10px;
-          border: 1px solid #ddc9e7;
-          border-radius: 9px;
-          background: #f1e7f7;
-          color: #624477;
-          font-weight: 500;
-        }
-        #theme-medium.medium-newgame
-          :is(.medium-category-link, .medium-tag-link)
-          > div {
-          color: inherit;
-          font-weight: inherit;
-        }
-        #theme-medium.medium-newgame
-          :is(.medium-category-link, .medium-tag-link):is(
-            .is-selected,
-            :hover,
-            :focus-visible
-          ) {
-          --medium-console-text-secondary: #fff;
-          background: #68487f;
-          border-color: #68487f;
-          color: #fff;
-          box-shadow: none;
-        }
-        #theme-medium.medium-newgame
-          :is(.medium-category-link, .medium-tag-link):focus-visible {
-          outline: 2px solid #8d5ba4;
-          outline-offset: 3px;
-        }
-        #theme-medium.medium-newgame .medium-game-return {
-          color: #b34c74;
         }
         .ng-hero {
           position: relative;
@@ -815,7 +646,7 @@ export default function NewGameTheme({
           letter-spacing: 0.14em;
         }
         .ng-section-label span {
-          font-size: 9px;
+          font-size: 12px;
           letter-spacing: 0.06em;
         }
         .ng-wordmark {
@@ -827,7 +658,7 @@ export default function NewGameTheme({
         }
         .ng-small-jp {
           color: #f7d6eb;
-          font-size: 11px;
+          font-size: 12px;
           letter-spacing: 0.22em;
           margin: 17px 0 24px;
         }
@@ -860,7 +691,7 @@ export default function NewGameTheme({
           padding: 8px 12px;
           border: 1px dashed #fff;
           border-radius: 4px;
-          font: 10px monospace;
+          font: 12px monospace;
           background: #fff4;
           color: white;
           letter-spacing: 0.06em;
@@ -934,7 +765,7 @@ export default function NewGameTheme({
         .ng-character-name span {
           display: block;
           margin-bottom: 4px;
-          font: 8px monospace;
+          font: 12px monospace;
           letter-spacing: 0.12em;
         }
         .ng-soujirou-closeup {
@@ -986,7 +817,7 @@ export default function NewGameTheme({
           padding: 9px 18px;
           color: #f5daec;
           background: #503d706b;
-          font: 9px monospace;
+          font: 12px monospace;
           letter-spacing: 0.08em;
         }
         .ng-hero-footer b {
@@ -996,7 +827,7 @@ export default function NewGameTheme({
         .ng-hero-footer a {
           color: #f0dcec;
           font:
-            8px 'Noto Sans SC',
+            12px 'Noto Sans SC',
             sans-serif;
         }
         .ng-hero-sticker {
@@ -1009,7 +840,7 @@ export default function NewGameTheme({
           color: #9b6095;
           border: 3px solid white;
           border-radius: 45% 45% 45% 5px;
-          font-size: 10px;
+          font-size: 12px;
           line-height: 1.6;
           transform: rotate(11deg);
           box-shadow: 3px 3px 0 #77508444;
@@ -1038,7 +869,7 @@ export default function NewGameTheme({
           display: block;
           padding-top: 14px;
           border-top: 3px dashed #fff9;
-          font: 9px monospace;
+          font: 12px monospace;
           letter-spacing: 0.08em;
         }
         .ng-character-card strong {
@@ -1048,7 +879,7 @@ export default function NewGameTheme({
           letter-spacing: 0.07em;
         }
         .ng-character-card small {
-          font-size: 11px;
+          font-size: 12px;
         }
         .ng-character-link {
           color: inherit;
@@ -1316,17 +1147,6 @@ export default function NewGameTheme({
           z-index: 1;
         }
         #theme-medium.medium-newgame
-          .medium-post
-          :is(
-            .medium-post-meta a,
-            .medium-post-meta .medium-writing-label,
-            .medium-post-tags a,
-            .medium-post-cover
-          ) {
-          position: relative;
-          z-index: 2;
-        }
-        #theme-medium.medium-newgame
           .medium-post:has(.medium-post-title-link:focus-visible) {
           outline: 3px solid #fff7ae;
           outline-offset: 4px;
@@ -1339,7 +1159,7 @@ export default function NewGameTheme({
         }
         #theme-medium.medium-newgame .medium-footer::before {
           padding-bottom: 10px;
-          font-size: 10px;
+          font-size: 12px;
         }
         #theme-medium.medium-newgame .medium-footer-note {
           margin-top: 8px;
@@ -1507,16 +1327,6 @@ export default function NewGameTheme({
             > a {
             color: #50395f;
           }
-          #theme-medium.medium-newgame .medium-archive-group {
-            padding: 18px 14px;
-          }
-          #theme-medium.medium-newgame .medium-archive-entry {
-            display: block;
-          }
-          #theme-medium.medium-newgame .medium-archive-date {
-            display: block;
-            margin-bottom: 3px;
-          }
           #theme-medium.medium-newgame .medium-search-panel {
             padding: 18px 14px;
           }
@@ -1545,7 +1355,7 @@ export default function NewGameTheme({
           }
           .ng-section-label {
             grid-row: 1;
-            font-size: 11px;
+            font-size: 12px;
             padding-bottom: 8px;
             margin-bottom: 10px;
           }
@@ -1555,7 +1365,7 @@ export default function NewGameTheme({
           .ng-small-jp {
             grid-row: 3;
             margin: 8px 0 10px;
-            font-size: 9px;
+            font-size: 12px;
             letter-spacing: 0.06em;
           }
           .ng-hero-message {
@@ -1575,7 +1385,7 @@ export default function NewGameTheme({
           .ng-hero-description {
             grid-row: 5;
             max-width: none;
-            font-size: 11px;
+            font-size: 12px;
             margin: 12px 0 0;
           }
           .ng-clear-chip {
@@ -1624,33 +1434,11 @@ export default function NewGameTheme({
             display: none;
           }
           .ng-hero-footer {
-            font-size: 7px;
+            font-size: 12px;
             padding-inline: 7px;
           }
           .ng-hero-footer a {
-            font-size: 7px;
-          }
-          #theme-medium.medium-newgame .medium-masthead {
-            padding-inline: 15px;
-            flex-wrap: nowrap;
-            gap: 10px;
-          }
-          #theme-medium.medium-newgame .medium-intro-copy {
-            flex-basis: 0;
-          }
-          #theme-medium.medium-newgame .medium-masthead h1 {
-            font-size: clamp(20px, 6vw, 28px);
-          }
-          #theme-medium.medium-newgame .medium-portrait {
-            flex-basis: 88px;
-            width: 88px;
-            height: 88px;
-            margin: 0;
-          }
-          #theme-medium.medium-newgame .medium-avatar,
-          #theme-medium.medium-newgame .medium-avatar-monogram {
-            width: 60px;
-            height: 60px;
+            font-size: 12px;
           }
           .ng-floating-pad,
           .ng-floating-star {
@@ -1670,6 +1458,297 @@ export default function NewGameTheme({
           }
           #theme-medium.medium-newgame #notion-article {
             padding: 20px 14px;
+          }
+        }
+        /* The bag becomes a save file; lists and pages follow the same window. */
+        #theme-medium.medium-newgame {
+          --field: #5a4175;
+          --bag: #fffaff;
+          --bag-print: #92386f;
+          --bag-ink: #49415c;
+          --stamp: #cf3f78;
+        }
+        #theme-medium.medium-newgame .medium-intro-stage {
+          margin-inline: 0;
+          background: transparent;
+        }
+        #theme-medium.medium-newgame .medium-intro-content {
+          width: 100%;
+          padding-bottom: 10px;
+        }
+        #theme-medium.medium-newgame .medium-masthead {
+          max-width: none;
+          margin: 24px 6px 0 0;
+          padding: 0 28px 28px;
+          clip-path: none;
+          border: 3px solid #fff;
+          border-radius: 20px 6px 20px 6px;
+          background: linear-gradient(110deg, #fffaff, #f8efff 66%, #ffeaf4);
+          box-shadow: 6px 6px 0 #76549b55;
+        }
+        #theme-medium.medium-newgame .medium-masthead::before {
+          content: none;
+        }
+        #theme-medium.medium-newgame .medium-bag-kind {
+          margin: 0 -28px;
+          padding: 10px 28px;
+          border-radius: 16px 3px 0 0;
+          background: #68487f;
+          color: #fff2bb;
+          font-weight: 700;
+          letter-spacing: 0.04em;
+        }
+        #theme-medium.medium-newgame .medium-bag-title {
+          margin: 20px 0 18px;
+          font-family: 'Noto Sans SC', sans-serif;
+          font-size: clamp(32px, 7vw, 56px);
+          font-weight: 700;
+          text-shadow: 3px 3px 0 #f5cfe5;
+        }
+        #theme-medium.medium-newgame .medium-bag-form {
+          flex-basis: 520px;
+          border-block: 3px dashed #d9b5dd;
+        }
+        #theme-medium.medium-newgame .medium-bag-form > div {
+          border-top-color: #e3cfed;
+        }
+        #theme-medium.medium-newgame .medium-bag-form dt {
+          min-width: 5em;
+          font-weight: 700;
+        }
+        #theme-medium.medium-newgame .medium-bag-form a {
+          text-decoration-color: #c98fc0;
+        }
+        #theme-medium.medium-newgame .medium-bag-form a:hover {
+          color: #92386f;
+        }
+        #theme-medium.medium-newgame .medium-portrait-frame {
+          border: 3px solid #fff;
+          background: linear-gradient(135deg, #f3a9cf, #ba9bdf 55%, #9fdcdc);
+          box-shadow:
+            0 0 0 3px #68487f,
+            5px 6px 0 4px #76549b40;
+        }
+        #theme-medium.medium-newgame
+          .medium-masthead.is-preparing
+          .medium-portrait-frame {
+          border-style: dashed;
+        }
+        #theme-medium.medium-newgame .medium-game-return {
+          padding: 4px 16px;
+          border-radius: 9px;
+          background: #5a4175;
+          color: #fff;
+        }
+        #theme-medium.medium-newgame .medium-inline-game > :last-child {
+          margin-top: 12px;
+        }
+        #theme-medium.medium-newgame .medium-topics {
+          gap: 8px;
+          padding: 20px 0 24px;
+        }
+        #theme-medium.medium-newgame .medium-topics a {
+          min-height: 44px;
+          padding: 0 16px;
+          border: 2px solid #fff;
+          border-radius: 12px;
+          background: #fffaffe8;
+          color: #5a4175;
+          font-weight: 500;
+          box-shadow: 0 3px 0 #76549b40;
+        }
+        #theme-medium.medium-newgame .medium-topics a sup {
+          color: inherit;
+        }
+        #theme-medium.medium-newgame .medium-topics a[aria-current],
+        #theme-medium.medium-newgame
+          .medium-topics
+          a:is(:hover, :focus-visible) {
+          background: #68487f;
+          color: #fff2bb;
+          box-shadow: 0 3px 0 #49325f55;
+        }
+        #theme-medium.medium-newgame .medium-list-heading {
+          padding: 32px 4px 20px;
+          color: #3d2b52;
+        }
+        #theme-medium.medium-newgame .medium-list-heading :is(p, h1 span) {
+          color: #4c3863;
+        }
+        #theme-medium.medium-newgame .medium-post-date b {
+          color: #92386f;
+        }
+        #theme-medium.medium-newgame .medium-post-date span {
+          color: #7a5f8c;
+        }
+        #theme-medium.medium-newgame .medium-post-tag {
+          color: #87537d;
+        }
+        #theme-medium.medium-newgame .medium-article-rx {
+          border-block: 3px dashed #d9b5dd;
+        }
+        #theme-medium.medium-newgame .medium-article-around {
+          border-block: 3px dashed #d9b5dd;
+        }
+        #theme-medium.medium-newgame .medium-ai-summary {
+          max-width: var(--reading-width);
+          border: 3px solid #fff;
+          border-radius: 16px;
+          background: #f3e8fc;
+        }
+        #theme-medium.medium-newgame #article-wrapper .notion-callout {
+          border-radius: 14px;
+          background: #fdeef6 !important;
+        }
+        #theme-medium.medium-newgame #article-wrapper .notion-quote {
+          border-left-color: #85cbd5 !important;
+          background: #f0f9fb !important;
+        }
+        /* Everything outside the article reads from the same pale window. */
+        #theme-medium.medium-newgame
+          :is(
+            .medium-archive-chart,
+            .medium-archive-group,
+            .medium-taxonomy,
+            .medium-not-found
+          ) {
+          border: 3px solid #fff;
+          border-radius: 18px 5px 18px 5px;
+          background: #fffaff;
+          box-shadow: 5px 5px 0 #76549b3b;
+        }
+        #theme-medium.medium-newgame .medium-archive-chart {
+          height: 236px;
+          margin: 0 5px 26px 0;
+          padding: 18px 22px 44px;
+        }
+        #theme-medium.medium-newgame .medium-archive-chart i {
+          border-radius: 7px 7px 0 0;
+          background: linear-gradient(#f0a3cb, #a98bdd);
+        }
+        #theme-medium.medium-newgame
+          .medium-archive-chart
+          a:is(:hover, :focus-visible)
+          i {
+          background: #68487f;
+        }
+        #theme-medium.medium-newgame .medium-archive-group {
+          margin: 0 5px 22px 0;
+          padding: 22px 26px;
+        }
+        #theme-medium.medium-newgame .medium-archive-year {
+          color: #92386f;
+        }
+        #theme-medium.medium-newgame .medium-archive-row {
+          padding-inline: 10px;
+          border-bottom-color: #efe1f4;
+        }
+        #theme-medium.medium-newgame .medium-archive-row:last-child {
+          border-bottom: 0;
+        }
+        #theme-medium.medium-newgame .medium-archive-row:hover {
+          border-radius: 9px;
+          background: #f4e9fa;
+        }
+        #theme-medium.medium-newgame .medium-taxonomy {
+          margin: 28px 5px 24px 0;
+          padding: 24px 26px;
+        }
+        #theme-medium.medium-newgame .medium-not-found {
+          margin: 36px auto;
+          padding: 36px 30px;
+        }
+        #theme-medium.medium-newgame .medium-tag-cloud {
+          gap: 9px;
+          padding: 14px 0 4px;
+        }
+        #theme-medium.medium-newgame
+          :is(.medium-category-link, .medium-tag-link) {
+          padding: 6px 12px;
+          border: 1px solid #ddc9e7;
+          border-radius: 9px;
+          background: #f3e8fc;
+          color: #624477;
+          box-shadow: none;
+        }
+        #theme-medium.medium-newgame
+          :is(.medium-category-link, .medium-tag-link)
+          sup {
+          color: inherit;
+        }
+        #theme-medium.medium-newgame
+          :is(.medium-category-link, .medium-tag-link):is(
+            .is-selected,
+            :hover,
+            :focus-visible
+          ) {
+          border-color: #68487f;
+          background: #68487f;
+          color: #fff;
+        }
+        #theme-medium.medium-newgame .medium-article-tags {
+          gap: 9px;
+          margin-bottom: 22px;
+        }
+        #theme-medium.medium-newgame .medium-button {
+          border-radius: 12px;
+        }
+        #theme-medium.medium-newgame
+          :is(.medium-to-top, .medium-toc-toggle, .medium-toc-panel) {
+          border-radius: 14px;
+        }
+        .ng-save-data {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 8px 26px;
+          margin: 18px 0 0;
+          color: #fff;
+        }
+        .ng-save-data dt {
+          color: #fff3ad;
+          font-size: 13px;
+        }
+        .ng-save-data dd {
+          margin: 0;
+          font-size: 18px;
+          font-weight: 700;
+          font-variant-numeric: tabular-nums;
+        }
+        @media (min-width: 1200px) {
+          #theme-medium.medium-newgame.medium-reading:not(
+              .medium-full-width
+            ):has(.medium-desktop-toc)
+            #container-inner {
+            max-width: 820px;
+          }
+        }
+        @media (max-width: 767px) {
+          #theme-medium.medium-newgame .medium-masthead {
+            margin-top: 18px;
+            padding: 0 18px 22px;
+          }
+          #theme-medium.medium-newgame .medium-bag-kind {
+            margin: 0 -18px;
+            padding: 9px 18px;
+          }
+          #theme-medium.medium-newgame .medium-bag-form {
+            flex-basis: 100%;
+          }
+          #theme-medium.medium-newgame .medium-archive-chart {
+            height: 200px;
+            padding-inline: 12px;
+          }
+          #theme-medium.medium-newgame
+            :is(.medium-archive-group, .medium-taxonomy) {
+            padding: 18px 14px;
+          }
+          #theme-medium.medium-newgame .medium-archive-row {
+            padding-inline: 4px;
+          }
+          .ng-save-data {
+            grid-column: 1;
+            grid-row: 6;
+            z-index: 2;
           }
         }
         @media (prefers-reduced-motion: reduce) {

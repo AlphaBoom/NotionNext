@@ -3,6 +3,8 @@ import { rollRunnerChoices } from './runnerUpgrades'
 export const RUN_SECONDS = 30
 export const PLAYER_LINE = 0.82
 export const MAX_POWER = 9999
+// 药包：沿跑道落下的补给，跑过去捡起。
+const PACKET_GAP = { intro: 9, endless: 14 }
 export const RUNNER_LIMITS = { items: 32, shots: 48, effects: 12, warnings: 3 }
 
 export function createRunner(mode = 'intro', seed = Date.now()) {
@@ -34,6 +36,8 @@ export function createRunner(mode = 'intro', seed = Date.now()) {
     shots: [],
     effects: [],
     warnings: [],
+    packets: [],
+    nextPacket: 7.5,
     nextGate: 0.5,
     nextEnemy: 4.5,
     nextBoss: 30,
@@ -43,7 +47,8 @@ export function createRunner(mode = 'intro', seed = Date.now()) {
     id: 0,
     seed: seed >>> 0,
     combatSeed: (seed ^ 0x9e3779b9) >>> 0,
-    choiceSeed: (seed ^ 0x85ebca6b) >>> 0
+    choiceSeed: (seed ^ 0x85ebca6b) >>> 0,
+    packetSeed: (seed ^ 0x51ed270b) >>> 0
   }
 }
 
@@ -318,6 +323,42 @@ function collectGate(run, item) {
     run.power < before ? 'loss' : 'gain'
   )
 }
+// Kept apart from gates and enemies, so packets never change a seeded course.
+function updatePackets(run, dt) {
+  if (run.time >= run.nextPacket) {
+    run.packets.push({
+      id: `packet-${Math.round(run.time * 60)}`,
+      lane: Math.floor(random(run, 'packetSeed') * 2),
+      y: -0.08
+    })
+    run.nextPacket =
+      run.time + (run.mode === 'intro' ? PACKET_GAP.intro : PACKET_GAP.endless)
+  }
+  run.packets = run.packets.filter(packet => {
+    const before = packet.y
+    packet.y += 0.2 * dt
+    if (
+      before < PLAYER_LINE &&
+      packet.y >= PLAYER_LINE &&
+      packet.lane === run.lane
+    ) {
+      let label = '药包 · 护盾'
+      if (run.hp < run.maxHp) {
+        run.hp++
+        label = '药包 · +1 ♥'
+      } else if (!run.shield) {
+        run.shield = true
+        run.shieldClock = 0
+      } else {
+        run.score += 30
+        label = '药包 · +30 分'
+      }
+      effect(run, packet.lane, PLAYER_LINE - 0.16, label, 'gain')
+      return false
+    }
+    return packet.y < 1.1
+  })
+}
 function stepSlice(run, dt) {
   run.time += dt
   run.wave = 1 + Math.floor(run.time / 30)
@@ -351,6 +392,7 @@ function stepSlice(run, dt) {
     }
     run.nextBoss = run.time + 45
   }
+  updatePackets(run, dt)
   if (run.time >= run.nextShot) fire(run)
   for (const item of run.items) {
     item.before = item.y

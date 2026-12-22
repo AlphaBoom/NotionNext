@@ -1,26 +1,16 @@
 import SmartLink from '@/components/SmartLink'
 
-const TagItemMini = ({ tag, selected = false }) => {
-  return (
-    <SmartLink
-      key={tag}
-      href={selected ? '/' : `/tag/${encodeURIComponent(tag.name)}`}
-      passHref
-      aria-current={selected ? 'page' : undefined}
-      className={`medium-tag-link ${selected ? 'is-selected' : ''} cursor-pointer inline-block rounded hover:bg-gray-500 hover:text-white duration-200
-        mr-2 py-1 px-2 text-xs whitespace-nowrap dark:hover:text-white
-         ${
-           selected
-             ? 'text-white dark:text-gray-300 bg-black dark:bg-black dark:hover:bg-gray-900'
-             : `text-gray-600 hover:shadow-xl dark:border-gray-400 notion-${tag.color}_background dark:bg-gray-800`
-         }`}
-    >
-      <div className='font-light dark:text-gray-400'>
-        {selected && <i className='mr-1 fas fa-tag' />}{' '}
-        {tag.name + (tag.count ? `(${tag.count})` : '')}{' '}
-      </div>
-    </SmartLink>
-  )
-}
+const TagItemMini = ({ tag, selected = false, sized = false }) => (
+  <SmartLink
+    href={selected ? '/' : `/tag/${encodeURIComponent(tag.name)}`}
+    aria-current={selected ? 'page' : undefined}
+    className={`medium-tag-link ${selected ? 'is-selected' : ''}`}
+    // Frequent topics read larger; eight posts and more share the largest size.
+    style={sized ? { fontSize: 15 + Math.min(tag.count || 1, 8) * 1.5 } : undefined}
+  >
+    {tag.name}
+    {tag.count > 0 && <sup>{tag.count}</sup>}
+  </SmartLink>
+)
 
 export default TagItemMini

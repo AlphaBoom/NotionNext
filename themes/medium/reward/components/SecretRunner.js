@@ -20,6 +20,7 @@ import {
   rerollRunner
 } from '../lib/runnerUpgrades'
 import { useVictoryReveal } from '../lib/useVictoryReveal'
+import { formatSeconds, readRecords, saveRecord } from '../lib/gameRecords'
 
 const Sprite = memo(function Sprite({ id }) {
   return (
@@ -50,6 +51,7 @@ const snapshot = run => ({
   canReroll: canRerollRunner(run),
   warnings: run.warnings.map(warning => ({ ...warning })),
   items: run.items.map(item => ({ ...item })),
+  packets: (run.packets || []).map(packet => ({ ...packet })),
   shots: run.shots.map(shot => ({ ...shot })),
   effects: run.effects.map(effect => ({ ...effect }))
 })
@@ -70,6 +72,15 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
     createRunner(unlocked ? 'endless' : 'intro')
   )
   const [choiceReady, setChoiceReady] = useState(false)
+  const [best, setBest] = useState(null)
+  const [improved, setImproved] = useState(false)
+  useEffect(() => {
+    if (hud.phase === 'lost' && hud.mode === 'endless')
+      setImproved(saveRecord('rush', { score: hud.score, seconds: hud.time }))
+    if (['ready', 'lost'].includes(hud.phase)) setBest(readRecords().rush)
+    // Only the moment a run starts or ends matters, not every frame.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hud.phase])
   useEffect(() => {
     setChoiceReady(false)
     if (hud.phase !== 'upgrade') return
@@ -412,7 +423,7 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
           <defs>
             <Sprite id={spriteId} />
           </defs>
-          <rect width='300' height='360' fill='#17342f' />
+          <rect width='300' height='360' fill='#0f1f4d' />
           {[0, 1].map(lane => (
             <g key={lane}>
               <rect
@@ -420,20 +431,20 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
                 y='0'
                 width='140'
                 height='360'
-                fill={lane === hud.lane ? '#284b40' : '#203e37'}
+                fill={lane === hud.lane ? '#264698' : '#1a3174'}
               />
               {[0, 1, 2, 3, 4, 5].map(i => (
                 <path
                   key={i}
                   d={`M ${lane * 150 + 68} ${((i * 72 + hud.time * 60) % 410) - 30} l 7 -7 l 7 7`}
                   fill='none'
-                  stroke='#cfdfa431'
+                  stroke='#9db7ff31'
                   strokeWidth='2'
                 />
               ))}
             </g>
           ))}
-          <path d='M150 0V360' stroke='#d8e9ad44' strokeDasharray='10 14' />
+          <path d='M150 0V360' stroke='#c9d8ff44' strokeDasharray='10 14' />
           {hud.warnings.map(warning => (
             <g key={warning.id}>
               <rect
@@ -473,7 +484,7 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
                 <path
                   key={x}
                   d={`M${x} 9v-15`}
-                  stroke={shot.critical ? '#f9b0ff' : '#ffe6a5'}
+                  stroke={shot.critical ? '#f9b0ff' : '#ffffff'}
                   strokeWidth='3'
                   strokeLinecap='round'
                 />
@@ -495,23 +506,23 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
                     rx='7'
                     fill={
                       item.value < 0
-                        ? '#802f50ee'
+                        ? '#a3231dee'
                         : item.operation === 'multiply'
-                          ? '#5d459aee'
-                          : '#236e64ee'
+                          ? '#3c63d8ee'
+                          : '#1d7f86ee'
                     }
                     stroke={
                       item.value < 0
                         ? '#ffa5b9'
                         : item.operation === 'multiply'
-                          ? '#d3b2ff'
+                          ? '#c9d8ff'
                           : '#9bf2d5'
                     }
                     strokeWidth='2'
                   />
                   <path
                     d='M-62 34V-34 M62 34V-34'
-                    stroke='#e8ffe4'
+                    stroke='#e6ecff'
                     strokeWidth='4'
                   />
                   <text
@@ -618,6 +629,17 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
               )}
             </g>
           ))}
+          {hud.packets.map(packet => (
+            <g
+              key={packet.id}
+              className='runner-packet'
+              transform={`translate(${75 + packet.lane * 150} ${packet.y * 360})`}
+            >
+              <rect x='-15' y='-19' width='30' height='38' fill='#ffffff' />
+              <rect x='-15' y='-19' width='30' height='8' fill='#c9d8ff' />
+              <path d='M-3-7h6v7h7v6h-7v7h-6v-7h-7v-6h7z' fill='#cf2e26' />
+            </g>
+          ))}
           <g
             className='runner-player'
             style={{
@@ -632,8 +654,8 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
               cy='21'
               rx='30'
               ry='10'
-              fill='#b8f1b325'
-              stroke='#b4e6bb66'
+              fill='#9db7ff25'
+              stroke='#9db7ff66'
             />
             <use
               href={`#${spriteId}`}
@@ -649,12 +671,12 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
               width='54'
               height='20'
               rx='10'
-              fill='#e9d5a4'
+              fill='#ffffff'
             />
             <text
               y='41'
               textAnchor='middle'
-              fill='#203c31'
+              fill='#2145a8'
               fontSize='13'
               fontWeight='800'
               fontFamily='monospace'
@@ -671,14 +693,14 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
               <circle
                 r={8 + (0.8 - effect.life) * 38}
                 fill='none'
-                stroke={effect.kind === 'loss' ? '#ff99ad' : '#d1edac'}
+                stroke={effect.kind === 'loss' ? '#ff99ad' : '#9fe0d6'}
                 strokeWidth='2'
                 opacity='.5'
               />
               <text
                 textAnchor='middle'
-                fill={effect.kind === 'loss' ? '#ffb5c7' : '#fff2b4'}
-                stroke='#17342f'
+                fill={effect.kind === 'loss' ? '#ffb5c7' : '#ffffff'}
+                stroke='#0f1f4d'
                 strokeWidth='3'
                 paintOrder='stroke'
                 fontSize={effect.kind === 'kill' ? 14 : 17}
@@ -766,12 +788,17 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
                 <p>
                   点按跑道，或左右滑动换道。
                   <br />
-                  穿过 +2、×2 门强化飞刺，自动射击怪物。
+                  穿过 +2、×2 门强化飞刺，捡起白色药包补给。
                   <br />
                   {hud.mode === 'intro'
                     ? '躲开没打倒的怪物，别被撞到。'
                     : '击退升级三选一，组合能力迎战首领。'}
                 </p>
+                {hud.mode === 'endless' && best?.score > 0 && (
+                  <p className='runner-best'>
+                    最好成绩 {best.score} 分 · {formatSeconds(best.seconds)}
+                  </p>
+                )}
                 <button
                   className='runner-primary'
                   onClick={() => actions.current?.start()}
@@ -804,6 +831,11 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
                 <p>
                   坚持 {clock(hud.time)} · 击退 {hud.kills} 只怪物
                 </p>
+                {hud.mode === 'endless' && best?.score > 0 && (
+                  <p className='runner-best'>
+                    {improved ? '新的最好成绩！' : `最好成绩 ${best.score} 分`}
+                  </p>
+                )}
                 {hud.mode === 'endless' && (
                   <div className='runner-results' aria-label='本局成绩'>
                     <div>
@@ -935,10 +967,10 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
           max-width: 480px;
           margin: auto;
           padding: 12px;
-          color: #e9efd4;
-          background: #172e2a;
-          border: 1px solid #84987b;
-          border-radius: 18px;
+          color: #f2f6ff;
+          background: #0f1f4d;
+          border: 1px solid #4a66ad;
+          border-radius: 4px;
           font-family: 'Noto Sans SC', sans-serif;
         }
         .runner-heading {
@@ -954,20 +986,20 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
         }
         .runner-heading h2 span {
           display: block;
-          color: #b7ccad;
+          color: #b4c2ec;
           font: 12px monospace;
-          letter-spacing: 0.1em;
+          letter-spacing: 0.04em;
         }
         .runner-heading > small {
           font: 12px monospace;
-          color: #ceb883;
+          color: #ffb3a8;
         }
         .runner-board {
           position: relative;
           overflow: hidden;
           height: clamp(280px, 48svh, 440px);
-          border: 1px solid #91a18355;
-          border-radius: 12px;
+          border: 1px solid #6f8bd655;
+          border-radius: 3px;
           touch-action: pan-y;
           user-select: none;
         }
@@ -988,20 +1020,20 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
           gap: 4px;
           min-height: 53px;
           padding: 3px 5px 3px 10px;
-          background: #102720ed;
-          border-bottom: 1px solid #c8d4a944;
+          background: #0a1533ed;
+          border-bottom: 1px solid #9db7ff44;
         }
         .runner-hud > div:first-child {
           min-width: 58px;
         }
         .runner-hud strong {
-          color: #f5c49f;
+          color: #ffb3a8;
           font: 700 14px monospace;
         }
         .runner-hud small {
           display: block;
-          font-size: 12px;
-          color: #c1d2ad;
+          font-size: 13px;
+          color: #b4c2ec;
         }
         .runner-time {
           flex: 1;
@@ -1016,11 +1048,11 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
           flex: 0 0 44px;
           width: 44px;
           height: 44px;
-          color: #e9efd4;
-          border: 1px solid #c3d0a655;
+          color: #f2f6ff;
+          border: 1px solid #9db7ff55;
           border-radius: 9px;
           font-size: 22px;
-          background: #294237;
+          background: #233b85;
         }
         .runner-hud button:disabled {
           opacity: 0.35;
@@ -1031,18 +1063,18 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
           align-items: center;
           justify-content: space-between;
           padding: 4px 12px;
-          background: #102720ed;
-          border-bottom: 1px solid #c8d4a933;
-          font: 11px monospace;
-          color: #c5d7af;
+          background: #0a1533ed;
+          border-bottom: 1px solid #9db7ff33;
+          font: 13px monospace;
+          color: #b4c2ec;
           pointer-events: none;
         }
         .runner-power b {
-          color: #ffe2a0;
+          color: #ffffff;
           font-size: 16px;
         }
         .runner-power small {
-          font-size: 12px;
+          font-size: 13px;
         }
         .runner-progress {
           position: absolute;
@@ -1052,17 +1084,17 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
           height: 4px;
           border: 0;
           appearance: none;
-          background: #1d332e;
-          color: #e8c283;
+          background: #20305f;
+          color: #ff7f72;
         }
         .runner-progress::-webkit-progress-bar {
-          background: #1d332e;
+          background: #20305f;
         }
         .runner-progress::-webkit-progress-value {
-          background: #e8c283;
+          background: #ff7f72;
         }
         .runner-progress::-moz-progress-bar {
-          background: #e8c283;
+          background: #ff7f72;
         }
         .runner-overlay {
           position: absolute;
@@ -1073,7 +1105,7 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
           flex-direction: column;
           padding: 16px;
           text-align: center;
-          background: #152d26ed;
+          background: #0c1840ed;
           overflow-y: auto;
         }
         .runner-overlay > * {
@@ -1086,42 +1118,46 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
         }
         .runner-eyebrow {
           font: 12px monospace;
-          color: #dac493;
-          letter-spacing: 0.14em;
+          color: #ffb3a8;
+          letter-spacing: 0.04em;
         }
         .runner-overlay h3 {
           font-size: clamp(18px, 5vw, 24px);
           font-weight: 700;
           margin: 10px 0;
-          color: #f4ecd1;
+          color: #ffffff;
         }
         .runner-overlay p {
           margin: 0 0 12px;
           font-size: 14px;
           line-height: 1.9;
-          color: #c8d6b9;
+          color: #c9d8ff;
+        }
+        .runner-overlay .runner-best {
+          color: #ffb3a8;
+          font-weight: 700;
         }
         .runner-primary {
           min-height: 46px;
           padding: 10px 24px;
           border-radius: 9px;
-          color: #263b2f;
-          background: #ecd5a2;
+          color: #ffffff;
+          background: #cf2e26;
           font-size: 14px;
           font-weight: 700;
         }
         .runner-return {
           min-height: 44px;
           padding: 10px 22px;
-          color: #c8d6b9;
-          font-size: 12px;
+          color: #c9d8ff;
+          font-size: 13px;
           text-decoration: underline;
           text-underline-offset: 4px;
         }
         .runner-countdown {
           display: block;
           font: 700 38px monospace;
-          color: #ecd5a2;
+          color: #ffffff;
         }
         .runner-controls {
           display: grid;
@@ -1131,16 +1167,16 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
         }
         .runner-controls button {
           min-height: 48px;
-          border: 1px solid #8a9a7666;
+          border: 1px solid #6f8bd666;
           border-radius: 10px;
           font-size: 20px;
-          color: #dbe5c4;
-          background: #263f34;
+          color: #e6ecff;
+          background: #1f3680;
           touch-action: manipulation;
         }
         .runner-controls button[aria-pressed='true'] {
-          background: #d8c99b;
-          color: #213b2e;
+          background: #ffffff;
+          color: #2145a8;
         }
         .runner-controls span {
           font-size: 14px;
@@ -1151,28 +1187,28 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
         .runner-hint {
           margin: 9px 0 0;
           text-align: center;
-          font-size: 12px;
-          color: #aec29f;
+          font-size: 13px;
+          color: #aebcea;
         }
         :global(#theme-medium) .medium-runner button:focus-visible {
-          outline: 2px solid #f5dba1;
+          outline: 2px solid #ffffff;
           outline-offset: -4px;
           border-radius: 9px;
         }
         :global(#theme-medium) .runner-primary:hover {
-          color: #263b2f;
+          color: #ffffff;
         }
         :global(#theme-medium) .runner-return:hover {
-          color: #f5dba1;
+          color: #ffffff;
         }
         :global(#theme-medium) .runner-controls button:hover,
         :global(#theme-medium) .runner-hud button:hover {
-          color: #e9efd4;
+          color: #f2f6ff;
         }
         :global(#theme-medium)
           .runner-controls
           button[aria-pressed='true']:hover {
-          color: #213b2e;
+          color: #2145a8;
         }
 
         .runner-level {
@@ -1181,10 +1217,10 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
           align-items: center;
           padding: 9px 3px;
           font: 12px monospace;
-          color: #cedbc3;
+          color: #c9d8ff;
         }
         .runner-level b {
-          color: #f6d598;
+          color: #ffffff;
           font-size: 14px;
         }
         .runner-level progress {
@@ -1196,7 +1232,7 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
           appearance: none;
         }
         .runner-level progress::-webkit-progress-bar {
-          background: #344d3e;
+          background: #25376f;
           border-radius: 5px;
         }
         .runner-level progress::-webkit-progress-value {
@@ -1208,7 +1244,7 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
         }
         .runner-upgrade-overlay {
           padding: 12px;
-          background: #142b27f7;
+          background: #0c1840f7;
         }
         .runner-upgrade-overlay::before,
         .runner-upgrade-overlay::after {
@@ -1223,7 +1259,7 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
           margin: 4px 0;
         }
         .runner-choice-heading p {
-          font-size: 12px;
+          font-size: 13px;
           margin-bottom: 10px;
         }
         .runner-choices {
@@ -1238,17 +1274,17 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
           min-height: 76px;
           width: 100%;
           padding: 10px;
-          border: 1px solid #8ca28b;
+          border: 1px solid #4a66ad;
           border-radius: 10px;
-          color: #f3edd7;
-          background: #28443b;
+          color: #f2f6ff;
+          background: #1f3680;
           text-align: left;
           touch-action: manipulation;
         }
         .runner-choice-mark {
           flex: 0 0 25px;
           font-size: 24px;
-          color: #ead09a;
+          color: #ffb3a8;
           text-align: center;
         }
         .runner-choice > span:nth-child(2) {
@@ -1264,12 +1300,12 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
           display: block;
           margin-top: 3px;
           font-size: 13px;
-          color: #d1ddcc;
+          color: #c3cff3;
           line-height: 1.5;
         }
         .runner-choice em {
           flex: 0 0 auto;
-          color: #e6cda6;
+          color: #ffb3a8;
           font: 12px monospace;
         }
         .runner-evolution {
@@ -1283,9 +1319,9 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
           margin-top: 8px;
           min-height: 44px;
           width: 100%;
-          border: 1px solid #7f9681;
+          border: 1px solid #6f8bd6;
           border-radius: 9px;
-          color: #e8d5ae;
+          color: #e6ecff;
           font-size: 14px;
         }
         .runner-reroll:disabled {
@@ -1293,9 +1329,9 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
         }
         .runner-build {
           margin-top: 10px;
-          border: 1px solid #7d947b66;
+          border: 1px solid #6f8bd666;
           border-radius: 10px;
-          background: #1e372e;
+          background: #162a63;
         }
         .runner-build summary {
           min-height: 44px;
@@ -1304,8 +1340,8 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
           font-size: 14px;
         }
         .runner-build summary span {
-          font-size: 12px;
-          color: #c1cfb3;
+          font-size: 13px;
+          color: #b4c2ec;
           margin-left: 6px;
         }
         .runner-build-content {
@@ -1321,11 +1357,11 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
           display: block;
         }
         .runner-build-content span {
-          color: #c1cfb3;
+          color: #b4c2ec;
           font-size: 13px;
         }
         .runner-build-content h4 {
-          border-top: 1px solid #7d947b66;
+          border-top: 1px solid #6f8bd666;
           padding-top: 12px;
           margin-top: 14px;
           color: #dfb9ff;
@@ -1344,16 +1380,16 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
         }
         .runner-results b {
           font: 700 22px monospace;
-          color: #f1d5a0;
+          color: #ffffff;
         }
         .runner-results span {
-          font-size: 12px;
+          font-size: 13px;
           margin-top: 6px;
-          color: #c8d6b9;
+          color: #c9d8ff;
         }
         .medium-runner button:focus-visible,
         .runner-build summary:focus-visible {
-          outline: 2px solid #f5dba1;
+          outline: 2px solid #ffffff;
           outline-offset: -3px;
         }
         .medium-runner button {
@@ -1364,7 +1400,7 @@ export default function SecretRunner({ onClose, onVictory, unlocked = false }) {
             padding: 8px;
           }
           .runner-heading > small {
-            font-size: 10px;
+            font-size: 13px;
           }
           .runner-time {
             font-size: 13px;

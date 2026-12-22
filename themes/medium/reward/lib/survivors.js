@@ -8,6 +8,14 @@ export const LIMITS = {
   hazards: 96,
   effects: 40
 }
+// 药包：夜里散落的补给，走过去才会捡起。
+export const PACKETS = {
+  heal: { name: '感冒冲剂', detail: '恢复 2 点生命' },
+  magnet: { name: '磁石糖浆', detail: '收回全部微光' },
+  calm: { name: '退烧贴', detail: '普通敌人停下 2.5 秒' }
+}
+const PACKET_KINDS = Object.keys(PACKETS)
+const PACKET_LIFE = 14
 import { UPGRADES, applyUpgrade, upgradeAvailable } from './survivorsUpgrades'
 export { UPGRADES } from './survivorsUpgrades'
 
@@ -16,6 +24,11 @@ export function createRun(seed = Date.now(), mode = 'intro') {
   return {
     seed: seed >>> 0 || 1,
     visualSeed: (seed ^ 0x9e3779b9) >>> 0 || 1,
+    // Separate stream: packets must not shift enemy spawns or upgrade offers.
+    packetSeed: (seed ^ 0x51ed270b) >>> 0 || 1,
+    nextPacket: intro ? 12 : 20,
+    packets: [],
+    packetNote: null,
     mode: intro ? 'intro' : 'endless',
     wave: 1,
     nextBoss: 60,
@@ -75,8 +88,9 @@ export function createRun(seed = Date.now(), mode = 'intro') {
   }
 }
 
-function random(run, visual = false) {
-  const key = visual ? 'visualSeed' : 'seed'
+function random(run, stream = false) {
+  const key =
+    stream === 'packet' ? 'packetSeed' : stream ? 'visualSeed' : 'seed'
   let x = run[key]
   x ^= x << 13
   x ^= x >>> 17
@@ -483,6 +497,44 @@ function updateHazards(run, dt) {
   run.hazards = run.hazards.filter(h => h.life > 0)
 }
 
+// At most one packet waits at a time, near enough to reach but never underfoot.
+function updatePackets(run, dt, width, height) {
+  const p = run.player
+  if (run.packetNote && (run.packetNote.life -= dt) <= 0) run.packetNote = null
+  if (run.time >= run.nextPacket) {
+    const angle = random(run, 'packet') * Math.PI * 2
+    const reach = Math.max(120, Math.min(width, height) * 0.42)
+    // A hurt hedgehog gets medicine; otherwise any packet may turn up.
+    const kind =
+      p.hp <= p.maxHp / 3
+        ? 'heal'
+        : PACKET_KINDS[Math.floor(random(run, 'packet') * PACKET_KINDS.length)]
+    run.packets = [
+      {
+        x: p.x + Math.cos(angle) * reach,
+        y: p.y + Math.sin(angle) * reach,
+        kind,
+        life: PACKET_LIFE
+      }
+    ]
+    run.nextPacket = run.time + (run.mode === 'intro' ? 18 : 32)
+  }
+  run.packets = run.packets.filter(packet => {
+    packet.life -= dt
+    if (packet.life <= 0) return false
+    if (distance(packet, p) >= 24) return true
+    if (packet.kind === 'heal') p.hp = Math.min(p.maxHp, p.hp + 2)
+    if (packet.kind === 'magnet')
+      for (const gem of run.gems) gem.attracted = true
+    if (packet.kind === 'calm')
+      for (const enemy of run.enemies)
+        if (enemy.kind !== 'boss') enemy.frozen = 2.5
+    run.packetNote = { kind: packet.kind, life: 2 }
+    burst(run, packet.x, packet.y, '#ffffff')
+    return false
+  })
+}
+
 export function stepRun(run, input, elapsed, width = 900, height = 400) {
   if (!Number.isFinite(elapsed) || elapsed <= 0) return
   // Catch up short frame stalls in bounded slices without skipping collisions.
@@ -583,6 +635,7 @@ function stepFrame(run, input, elapsed, width, height) {
       run.shotClock = p.rate
     }
   }
+  updatePackets(run, dt, width, height)
   castAbilities(run, dt)
   const orbits = orbitPositions(run)
   for (const e of run.enemies) {
