@@ -247,10 +247,13 @@ body:has(#medium-navigation.is-open) .ng-bunting { opacity: 0; }
 /* The switch, the menu and the character card */
 § .ng-touch-switch[aria-pressed='true'] { border: 3px solid var(--ng-edge); background: linear-gradient(120deg, #fff1ac, #ffd3ea); color: #6d3f6f; box-shadow: 4px 4px 0 var(--ng-shade); }
 body:has(§) .ng-context-menu { border: 3px solid var(--ng-edge); border-radius: 14px 5px 14px 5px; background: #fffaff; box-shadow: 8px 8px 0 var(--ng-shade); }
+body:has(§) .ng-context-menu :is(p, small) { font-size: 11px; }
 .dark body:has(§) .ng-context-menu { background: #2a2052; color: #f4edff; }
 .dark body:has(§) .ng-context-menu :is(button, a) { background: none; color: #f4edff; }
 .dark body:has(§) .ng-context-menu :is(button, a):is(:hover, :focus-visible) { background: #43357c; outline-color: #7b5fa9; }
 .dark body:has(§) .ng-context-menu :is(p, small) { color: #c3b3df; }
+.dark body:has(§) .ng-context-menu :is(div, hr) { border-color: #4c3d7e; }
+.dark body:has(§) .ng-context-heading { color: #ffa9d6; }
 .ng-card-art { filter: ${STICKER.replaceAll('var(--ng-cut)', '#fff')}; }
 .dark .ng-edge-mark { opacity: .7; }
 
