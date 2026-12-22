@@ -555,6 +555,7 @@ const Style = () => (
     #theme-medium .medium-toc-panel { position: absolute; right: 0; bottom: 56px; width: min(330px, calc(100vw - 40px)); padding: 16px 20px 20px; border-radius: 4px; background: var(--paper); box-shadow: 0 0 0 1px var(--line), 0 10px 40px #0c173833; }
     #theme-medium .medium-toc-panel nav { max-height: min(55dvh, 440px); }
     #theme-medium .medium-to-top { position: fixed; bottom: calc(20px + env(safe-area-inset-bottom)); left: 20px; z-index: 30; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 4px; background: var(--paper); color: var(--accent); box-shadow: 0 0 0 1px var(--line), 0 4px 14px #0c17381f; font-size: 13px; }
+    #theme-medium:has(.medium-intro-stage.is-playing) .medium-to-top { display: none; }
     /* Someone writing a comment needs the corners of the screen. */
     #theme-medium:has(#comment :is(input, textarea):focus) :is(.medium-to-top, .medium-mobile-toc) { display: none; }
 
