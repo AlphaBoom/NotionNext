@@ -1,6 +1,6 @@
-// Personal bests stay in this browser. They never touch the unlock state or
+// Personal bests stay in this browser, under a key that follows the rules. They never touch the unlock state or
 // the leaderboard identity, and an unreadable value simply means no record.
-export const RECORDS_KEY = 'quill-personal-best-v1'
+export const RECORDS_KEY = 'quill-personal-best-v2'
 
 const whole = value =>
   Number.isFinite(value) && value > 0 ? Math.floor(value) : 0

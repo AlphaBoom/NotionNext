@@ -1,4 +1,4 @@
-// Mobile builds keep their own balance: two lanes, short decisions, six slots.
+// Mobile builds keep their own balance: three lanes, short decisions, six slots.
 export const RUNNER_BUILD_SLOTS = 6
 export const RUNNER_UPGRADES = [
   {
@@ -53,9 +53,33 @@ export const RUNNER_UPGRADES = [
     id: 'twin',
     name: '隔道援护',
     mark: '⇈',
-    detail: '另一跑道同步射击，伤害为主弹的 30% / 50% / 70%',
+    detail: '两侧跑道同步射击，伤害为主弹的 30% / 50% / 70%',
     max: 3,
     unlock: 3
+  },
+  {
+    id: 'spring',
+    name: '弹簧爪',
+    mark: '⌃',
+    detail: '跳得更久 15%，踩头伤害翻倍',
+    max: 2,
+    unlock: 3
+  },
+  {
+    id: 'magnet',
+    name: '口袋宇宙',
+    mark: '◇',
+    detail: '隔壁跑道的光点也收下；2 级收下全部',
+    max: 2,
+    unlock: 3
+  },
+  {
+    id: 'drum',
+    name: '急鼓',
+    mark: '≋',
+    detail: '狂奔攒得快 25%，多跑 0.7 秒',
+    max: 3,
+    unlock: 5
   },
   {
     id: 'frost',

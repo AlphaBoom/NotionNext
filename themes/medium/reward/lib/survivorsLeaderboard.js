@@ -3,8 +3,10 @@ const API = (process.env.NEXT_PUBLIC_QUILL_LEADERBOARD_URL || '').replace(
   ''
 )
 export const LEADERBOARD_ENABLED = Boolean(API)
-export const LEADERBOARD_SEASON =
-  process.env.NEXT_PUBLIC_QUILL_LEADERBOARD_SEASON || 'endless-v1'
+// The season belongs to the rules in this folder, so it is set here and not by
+// the deployment: scores from different rules must never share a table.
+export const LEADERBOARD_SEASON = 'endless-v2'
+export const PAST_SEASON = 'endless-v1'
 const PLAYER_KEY = 'quill-leaderboard-player-v1'
 const NAME_KEY = 'quill-leaderboard-name-v1'
 let memoryPlayer
@@ -58,6 +60,12 @@ async function request(path, body) {
       cache: 'no-store'
     })
     const data = await response.json()
+    if (response.status === 409) {
+      // The service does not know this season yet; playing on is unaffected.
+      const closed = new Error('新玩法的排行榜还没开放。')
+      closed.closed = true
+      throw closed
+    }
     if (!response.ok) throw new Error(data.error || '排行榜暂时连不上。')
     return data
   } catch (error) {
@@ -70,10 +78,8 @@ async function request(path, body) {
   }
 }
 
-export function loadLeaderboard() {
-  return request(
-    `/v1/leaderboard?season=${encodeURIComponent(LEADERBOARD_SEASON)}`
-  )
+export function loadLeaderboard(season = LEADERBOARD_SEASON) {
+  return request(`/v1/leaderboard?season=${encodeURIComponent(season)}`)
 }
 
 // Public standings contain only the first 20. Never invent a rank below that
@@ -109,6 +115,7 @@ export function beginLeaderboardRun() {
 
 export async function submitLeaderboardRun(entry, nickname) {
   const { value, error } = await entry.ticket
+  if (error?.closed) throw error
   if (error) throw new Error('本局开始时未连上排行榜，请下次挑战时再上传。')
   const data = await request('/v1/scores', {
     runId: value.id,

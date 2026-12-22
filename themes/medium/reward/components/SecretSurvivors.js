@@ -9,12 +9,18 @@ import {
 import { useVictoryReveal } from '../lib/useVictoryReveal'
 import { formatSeconds, readRecords, saveRecord } from '../lib/gameRecords'
 import { handleMovementKey } from '../lib/survivorsInput'
+import { BOSSES } from '../lib/nightCore'
+import { chooseKit, KITS, REMEDIES } from '../lib/nightRemedies'
+import { createAudio, soundEnabled } from '../lib/gameAudio'
 import {
   assessPerformance,
+  chooseRemedy,
   chooseUpgrade,
   createRun,
   PACKETS,
+  release,
   rerollUpgrades,
+  roll,
   RUN_SECONDS,
   stepRun
 } from '../lib/survivors'
@@ -31,8 +37,26 @@ import {
   HEDGEHOG_COLORS
 } from '../lib/survivorsCanvas'
 
+const bossOf = run => {
+  const boss = run.enemies.find(e => e.kind === 'boss' && e.hp > 0)
+  if (!boss) return null
+  return {
+    name: BOSSES.find(b => b.type === boss.boss)?.name || BOSSES[0].name,
+    health: Math.max(0, boss.hp / boss.maxHp)
+  }
+}
+
 function snapshot(run) {
   return {
+    energy: Math.floor(run.energy),
+    rollReady: run.player.rollClock <= 0,
+    combo: run.combo,
+    comboBest: run.comboBest,
+    grazes: run.grazes,
+    toast: run.toast && { ...run.toast },
+    bargain: run.bargain,
+    kit: run.kit,
+    remedies: run.remedies,
     phase: run.phase,
     mode: run.mode,
     wave: run.wave,
@@ -57,13 +81,14 @@ function snapshot(run) {
     pickupValue: run.pickupFlash > 0 ? run.pickupValue : 0,
     shield: run.player.shield,
     packet: run.packetNote?.kind || null,
-    boss: run.enemies.some(e => e.kind === 'boss' && e.hp > 0)
+    boss: bossOf(run)
   }
 }
 
 export default function SecretSurvivors({
   onClose,
   onVictory,
+  onSwitch,
   unlocked = false
 }) {
   const panel = useRef(null),
@@ -89,6 +114,12 @@ export default function SecretSurvivors({
     finished: showResult,
     active: rankingOpen
   })
+  const [kit, setKit] = useState('quill')
+  const chosenKit = useRef(kit)
+  chosenKit.current = kit
+  const [touch, setTouch] = useState(false)
+  const [sound, setSound] = useState(true)
+  const stick = useRef(null)
   const [best, setBest] = useState(null)
   const [improved, setImproved] = useState(false)
   useEffect(() => {
@@ -134,6 +165,25 @@ export default function SecretSurvivors({
       totalFrames = 0
     const keys = new Set()
     const taps = new Set()
+    const audio = createAudio('night')
+    const lean = { x: 0, y: 0 }
+    setSound(soundEnabled())
+    setTouch(window.matchMedia('(pointer: coarse)').matches)
+    const steering = () => {
+      const pressed = code => keys.has(code) || taps.has(code)
+      const x =
+        Number(pressed('KeyD') || pressed('ArrowRight')) -
+        Number(pressed('KeyA') || pressed('ArrowLeft'))
+      const y =
+        Number(pressed('KeyS') || pressed('ArrowDown')) -
+        Number(pressed('KeyW') || pressed('ArrowUp'))
+      return x || y ? { x, y } : lean
+    }
+    const listen = () => {
+      if (!run.cues?.length) return
+      audio.play(run.cues)
+      run.cues.length = 0
+    }
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
     const sync = () => {
       if (
@@ -158,9 +208,9 @@ export default function SecretSurvivors({
     const draw = () => renderer.draw(run, motion.matches)
     const resize = () => {
       const rect = element.getBoundingClientRect()
-      width = rect.width
-      height = rect.height
-      renderer.resize(width, height, run.quality)
+      const view = renderer.resize(rect.width, rect.height, run.quality)
+      width = view?.width || rect.width
+      height = view?.height || rect.height
       draw()
     }
     const stop = () => {
@@ -169,6 +219,8 @@ export default function SecretSurvivors({
       previous = 0
       keys.clear()
       taps.clear()
+      lean.x = lean.y = 0
+      audio.stop()
     }
     function tick(now) {
       frame = 0
@@ -177,21 +229,8 @@ export default function SecretSurvivors({
       if (previous) intervals.push(now - previous)
       previous = now
       const start = performance.now()
-      const pressed = code => keys.has(code) || taps.has(code)
-      stepRun(
-        run,
-        {
-          x:
-            Number(pressed('KeyD') || pressed('ArrowRight')) -
-            Number(pressed('KeyA') || pressed('ArrowLeft')),
-          y:
-            Number(pressed('KeyS') || pressed('ArrowDown')) -
-            Number(pressed('KeyW') || pressed('ArrowUp'))
-        },
-        elapsed,
-        width,
-        height
-      )
+      stepRun(run, steering(), elapsed, width, height)
+      listen()
       taps.clear()
       draw()
       samples.push(performance.now() - start)
@@ -217,6 +256,7 @@ export default function SecretSurvivors({
         intervals = []
       }
       if (now - lastHud > 100 || run.phase !== 'playing') {
+        audio.setHeat(run.enemies.some(e => e.kind === 'boss') ? 1 : 0)
         sync()
         lastHud = now
       }
@@ -224,7 +264,10 @@ export default function SecretSurvivors({
       else stop()
     }
     const start = () => {
-      if (run.phase === 'upgrade') return
+      if (run.phase === 'upgrade' || run.phase === 'bargain') return
+      if (run.phase === 'ready' && run.mode === 'endless')
+        chooseKit(run, chosenKit.current)
+      audio.start()
       if (document.hidden) {
         run.phase = 'paused'
         sync()
@@ -254,6 +297,18 @@ export default function SecretSurvivors({
       sync()
       draw()
     }
+    const act = move => {
+      if (!move(run, steering())) return
+      listen()
+      sync()
+    }
+    const remedy = id => {
+      if (!chooseRemedy(run, id)) return
+      listen()
+      sync()
+      draw()
+      if (run.phase === 'playing') start()
+    }
     const upgrade = id => {
       if (!chooseUpgrade(run, id)) return
       sync()
@@ -265,7 +320,7 @@ export default function SecretSurvivors({
       if (event.target.closest?.('input, textarea, [contenteditable="true"]'))
         return
       if (
-        run.phase === 'upgrade' &&
+        ['upgrade', 'bargain'].includes(run.phase) &&
         event.repeat &&
         /^(Enter|Space|Digit[123])$/.test(event.code)
       ) {
@@ -279,7 +334,16 @@ export default function SecretSurvivors({
         return
       }
       if (
-        handleMovementKey(event, run.phase, {
+        run.phase === 'playing' &&
+        /^(Space|Shift|KeyE|KeyJ)/.test(event.code)
+      ) {
+        event.preventDefault()
+        if (!event.repeat) act(/^(KeyE|KeyJ)/.test(event.code) ? release : roll)
+        return
+      }
+      const deciding = run.phase === 'bargain' ? 'upgrade' : run.phase
+      if (
+        handleMovementKey(event, deciding, {
           move: code => {
             keys.add(code)
             taps.add(code)
@@ -303,6 +367,10 @@ export default function SecretSurvivors({
         event.preventDefault()
         const choice = run.choices[Number(event.code.slice(-1)) - 1]
         if (choice && !event.repeat) upgrade(choice.id)
+      } else if (run.phase === 'bargain' && /^Digit[123]$/.test(event.code)) {
+        event.preventDefault()
+        if (!event.repeat)
+          remedy(run.bargain[Number(event.code.slice(-1)) - 1]?.id || null)
       }
     }
     const onKeyUp = event => keys.delete(event.code)
@@ -312,6 +380,14 @@ export default function SecretSurvivors({
     actions.current = {
       start,
       pause,
+      remedy,
+      roll: () => act(roll),
+      release: () => act(release),
+      lean: (x, y) => {
+        lean.x = x
+        lean.y = y
+      },
+      sound: () => setSound(audio.toggle()),
       restart: () => {
         stop()
         run = createRun(undefined, challenge.current ? 'endless' : 'intro')
@@ -349,6 +425,7 @@ export default function SecretSurvivors({
     sync()
     return () => {
       stop()
+      audio.close()
       actions.current = null
       observer.disconnect()
       visibility.disconnect()
@@ -362,10 +439,12 @@ export default function SecretSurvivors({
     if (hud.phase !== 'playing') {
       const target =
         panel.current?.querySelector('[data-result-title]') ||
+        (hud.phase === 'ready' &&
+          panel.current?.querySelector('.survivors-primary')) ||
         panel.current?.querySelector('.survivors-overlay button')
       target?.focus({ preventScroll: true })
     }
-  }, [hud.phase, hud.choices])
+  }, [hud.phase, hud.choices, hud.bargain])
   useEffect(() => {
     const dialog = rankingDialog.current
     if (!dialog) return
@@ -375,6 +454,46 @@ export default function SecretSurvivors({
       dialog.close()
     }
   }, [rankingOpen])
+  // A floating stick: wherever the thumb lands is the centre.
+  const stickDown = event => {
+    if (event.pointerType === 'mouse' || hud.phase !== 'playing') return
+    setTouch(true)
+    event.currentTarget.setPointerCapture?.(event.pointerId)
+    const rect = event.currentTarget.getBoundingClientRect()
+    stick.current = {
+      id: event.pointerId,
+      x: event.clientX,
+      y: event.clientY
+    }
+    const base = panel.current.querySelector('.survivors-stick')
+    if (base) {
+      base.style.left = `${event.clientX - rect.left}px`
+      base.style.top = `${event.clientY - rect.top}px`
+      base.style.opacity = '1'
+    }
+  }
+  const stickMove = event => {
+    const start = stick.current
+    if (!start || start.id !== event.pointerId) return
+    const dx = event.clientX - start.x,
+      dy = event.clientY - start.y
+    const length = Math.hypot(dx, dy)
+    const reach = Math.min(1, length / 44)
+    const x = length > 7 ? (dx / length) * reach : 0,
+      y = length > 7 ? (dy / length) * reach : 0
+    actions.current?.lean(x, y)
+    const knob = panel.current.querySelector('.survivors-stick i')
+    if (knob) knob.style.transform = `translate(${x * 34}px, ${y * 34}px)`
+  }
+  const stickUp = event => {
+    if (stick.current?.id !== event.pointerId) return
+    stick.current = null
+    actions.current?.lean(0, 0)
+    const base = panel.current?.querySelector('.survivors-stick')
+    if (!base) return
+    base.style.opacity = '0'
+    base.firstChild.style.transform = 'none'
+  }
   const openRankings = () => {
     actions.current?.pause()
     setRankingOpen(true)
@@ -388,6 +507,7 @@ export default function SecretSurvivors({
       className='medium-survivors'
       data-phase={hud.phase}
       data-mode={hud.mode}
+      data-touch={touch || undefined}
     >
       <div className='survivors-heading'>
         <div>
@@ -400,6 +520,14 @@ export default function SecretSurvivors({
             棘夜 <span>QUILL SURVIVORS</span>
           </h2>
         </div>
+        <button
+          type='button'
+          className='survivors-ranking-button survivors-sound'
+          aria-pressed={sound}
+          onClick={() => actions.current?.sound()}
+        >
+          声音 <small>{sound ? '开' : '关'}</small>
+        </button>
         {LEADERBOARD_ENABLED && (
           <button
             type='button'
@@ -422,8 +550,16 @@ export default function SecretSurvivors({
         <canvas
           ref={canvas}
           tabIndex={0}
-          aria-label='刺猬生存战场，用 WASD 或方向键移动，自动攻击，P 暂停，Esc 返回博客'
+          aria-label='刺猬生存战场，用 WASD 或方向键移动，自动攻击，空格翻滚，E 炸毛，P 暂停，Esc 返回博客'
+          onPointerDown={stickDown}
+          onPointerMove={stickMove}
+          onPointerUp={stickUp}
+          onPointerCancel={stickUp}
+          onLostPointerCapture={stickUp}
         />
+        <span className='survivors-stick' aria-hidden='true'>
+          <i />
+        </span>
         <div className='survivors-hud' aria-label='游戏状态'>
           <div
             className='survivors-stat survivors-health'
@@ -492,8 +628,72 @@ export default function SecretSurvivors({
             {hud.xp} / {hud.nextXp}
           </small>
         </div>
-        {hud.boss && hud.phase === 'playing' && (
-          <span className='survivors-boss-warning'>夜巡者出现了</span>
+        {hud.phase === 'playing' && (
+          <div className='survivors-stage-notes'>
+            {hud.boss && (
+              <div className='survivors-boss'>
+                <b>{hud.boss.name}</b>
+                <i>
+                  <span style={{ width: `${hud.boss.health * 100}%` }} />
+                </i>
+              </div>
+            )}
+            {hud.toast && (
+              <p
+                className='survivors-toast'
+                data-tone={hud.toast.tone}
+                role='status'
+              >
+                <b>{hud.toast.title}</b>
+                {hud.toast.detail}
+              </p>
+            )}
+          </div>
+        )}
+        {hud.combo >= 10 && hud.phase === 'playing' && (
+          <p className='survivors-combo' aria-hidden='true'>
+            <b>{hud.combo}</b> 连击
+            {hud.combo >= 20 && (
+              <small>
+                经验 +{Math.min(5, Math.floor(hud.combo / 20)) * 10}%
+              </small>
+            )}
+          </p>
+        )}
+        {hud.phase === 'playing' && (
+          <div className='survivors-skills'>
+            <button
+              type='button'
+              tabIndex={-1}
+              className='survivors-burst'
+              data-ready={hud.energy >= 100 || undefined}
+              style={{ '--charge': `${hud.energy * 3.6}deg` }}
+              aria-label={`炸毛，充能 ${hud.energy}%`}
+              onPointerDown={event => {
+                event.preventDefault()
+                actions.current?.release()
+              }}
+            >
+              <span>
+                炸毛<small>{touch ? `${hud.energy}%` : 'E'}</small>
+              </span>
+            </button>
+            <button
+              type='button'
+              tabIndex={-1}
+              className='survivors-roll'
+              data-ready={hud.rollReady || undefined}
+              aria-label='翻滚'
+              onPointerDown={event => {
+                event.preventDefault()
+                actions.current?.roll()
+              }}
+            >
+              <span>
+                翻滚<small>{touch ? '躲开' : '空格'}</small>
+              </span>
+            </button>
+          </div>
         )}
         {hud.packet && hud.phase === 'playing' && (
           <span className='survivors-packet-note' role='status'>
@@ -536,9 +736,32 @@ export default function SecretSurvivors({
                 </h3>
                 <p>
                   {hud.mode === 'endless'
-                    ? '选择 8 种能力组成构筑。每 30 秒迎战精英，每分钟挑战首领；击败首领回血、吸取经验并补充一次重抽。'
-                    : '移动躲开敌人，飞刺会自动攻击。拾起微光，选择新能力；白色药包是补给，记得去捡。'}
+                    ? '每分钟一位首领，共四位轮流来。带上一味药出门。'
+                    : '飞刺会自动攻击，你只管走位。被围住就翻滚，翻滚时不会受伤；攒满了就炸毛。'}
                 </p>
+                {hud.mode === 'endless' && (
+                  <div
+                    className='survivors-kits'
+                    role='radiogroup'
+                    aria-label='带上哪一味'
+                  >
+                    {KITS.map(item => (
+                      <button
+                        key={item.id}
+                        type='button'
+                        role='radio'
+                        aria-checked={kit === item.id}
+                        onClick={() => setKit(item.id)}
+                      >
+                        <strong>
+                          {item.mark} {item.name}
+                        </strong>
+                        <span>{item.good}</span>
+                        <em>{item.cost}</em>
+                      </button>
+                    ))}
+                  </div>
+                )}
                 {hud.mode === 'endless' && best?.seconds > 0 && (
                   <p className='survivors-best'>
                     最好成绩 {formatSeconds(best.seconds)} · 击退 {best.kills}
@@ -551,6 +774,15 @@ export default function SecretSurvivors({
                 >
                   出发 <span>↗</span>
                 </button>
+                {onSwitch && (
+                  <button
+                    type='button'
+                    className='survivors-switch'
+                    onClick={onSwitch}
+                  >
+                    换成跑道游戏「棘走」
+                  </button>
+                )}
               </>
             )}
             {hud.phase === 'upgrade' && (
@@ -602,14 +834,46 @@ export default function SecretSurvivors({
                 )}
               </>
             )}
+            {hud.phase === 'bargain' && (
+              <>
+                <p className='survivors-overlay-kicker'>FOLK REMEDY</p>
+                <h3>首领留下两张偏方</h3>
+                <p>喝下去有好处，也有代价，整晚有效。</p>
+                <div className='survivors-choices survivors-remedies'>
+                  {hud.bargain.map((item, i) => (
+                    <button
+                      type='button'
+                      key={item.id}
+                      onClick={() => actions.current?.remedy(item.id)}
+                    >
+                      <span className='survivors-choice-mark'>{item.mark}</span>
+                      <strong>{item.name}</strong>
+                      <span>{item.good}</span>
+                      <em>{item.cost}</em>
+                      <small>0{i + 1}</small>
+                    </button>
+                  ))}
+                  <button
+                    type='button'
+                    onClick={() => actions.current?.remedy(null)}
+                  >
+                    <span className='survivors-choice-mark'>♡</span>
+                    <strong>不喝，歇口气</strong>
+                    <span>恢复 2 点生命</span>
+                    <em>没有代价</em>
+                    <small>0{hud.bargain.length + 1}</small>
+                  </button>
+                </div>
+              </>
+            )}
             {hud.phase === 'paused' && (
               <>
                 <p className='survivors-overlay-kicker'>TAKE A BREATH</p>
                 <h3>夜色替你等一会儿</h3>
                 <p>
-                  红色虚线是冲锋预警；橙色圆环是首领弹幕预警。
+                  红线是冲锋，红圈会爆炸，黄环从缺口钻过去。
                   <br />
-                  先横向躲开，再寻找突破口。
+                  擦着弹幕翻滚，时间会慢下来一会儿。
                 </p>
                 <button
                   type='button'
@@ -686,7 +950,7 @@ export default function SecretSurvivors({
                 <p>
                   生存 {time}
                   {hud.mode === 'endless'
-                    ? ` · 第 ${hud.wave} 波 · 首领 ${hud.bosses}`
+                    ? ` · 第 ${hud.wave} 波 · 首领 ${hud.bosses} · 最高连击 ${hud.comboBest}`
                     : ` / ${RUN_SECONDS} 秒`}{' '}
                   · 击退 {hud.kills} · LV.
                   {hud.level}
@@ -747,6 +1011,17 @@ export default function SecretSurvivors({
               ))}
             </div>
           )}
+          {hud.remedies.length > 0 && (
+            <p className='survivors-build-note'>
+              喝过的偏方：
+              {hud.remedies
+                .map(id => {
+                  const item = REMEDIES.find(r => r.id === id)
+                  return `${item.name}（${item.good}；${item.cost}）`
+                })
+                .join('，')}
+            </p>
+          )}
           <div className='survivors-evolution-guide'>
             {EVOLUTIONS.map(u => (
               <p key={u.id}>
@@ -766,19 +1041,26 @@ export default function SecretSurvivors({
             ))}
           </div>
           <p className='survivors-build-note'>
-            最多选择 8 种基础能力，进化与补给不占槽位。经验球停留 12
-            秒或落在远处时自动计入经验；金色大微光包含更多经验。连续升级时战斗保持暂停。
+            最多选择 8
+            种基础能力，进化与补给不占槽位。精英和药灯会留下药箱，打开就能免费强化已有的能力，凑齐条件时直接进化。微光停留
+            12 秒会自动计入经验。
           </p>
         </details>
       )}
       <div className='survivors-footer'>
-        <span>
-          <kbd>W A S D</kbd> / <kbd>↑ ← ↓ →</kbd> 移动 · 自动攻击
-        </span>
-        <span>
-          拾取微光升级 · <kbd>1 2 3</kbd> 选择强化 · <kbd>P</kbd> 暂停 ·{' '}
-          <kbd>ESC</kbd> 返回
-        </span>
+        {touch ? (
+          <span>左边按住拖动走位，右边翻滚和炸毛。飞刺自动攻击。</span>
+        ) : (
+          <>
+            <span>
+              <kbd>W A S D</kbd> / <kbd>↑ ← ↓ →</kbd> 走位 · <kbd>空格</kbd>{' '}
+              翻滚 · <kbd>E</kbd> 炸毛
+            </span>
+            <span>
+              <kbd>1 2 3</kbd> 选择 · <kbd>P</kbd> 暂停 · <kbd>ESC</kbd> 返回
+            </span>
+          </>
+        )}
       </div>
       {LEADERBOARD_ENABLED && (
         <dialog
@@ -1304,15 +1586,305 @@ export default function SecretSurvivors({
         kbd {
           font: 13px monospace;
         }
-        .survivors-boss-warning {
+        .survivors-stage-notes {
           position: absolute;
           left: 50%;
-          top: 66px;
+          top: 62px;
+          z-index: 2;
+          display: grid;
+          justify-items: center;
+          gap: 8px;
+          width: min(360px, calc(100% - 32px));
           transform: translateX(-50%);
-          color: #ffb3a8;
-          font-size: 13px;
-          letter-spacing: 0.04em;
+          color: #f2f6ff;
           pointer-events: none;
+        }
+        .survivors-boss {
+          width: 100%;
+          text-align: center;
+          font-size: 13px;
+        }
+        .survivors-boss i {
+          display: block;
+          height: 7px;
+          margin-top: 4px;
+          border: 1px solid #ffb3a8;
+          background: #0a1533;
+        }
+        .survivors-boss i span {
+          display: block;
+          height: 100%;
+          background: #ff6a5e;
+          transition: width 120ms linear;
+        }
+        .survivors-toast {
+          padding: 6px 14px;
+          background: #0a1533e8;
+          border-left: 4px solid #9db7ff;
+          font-size: 14px;
+          line-height: 1.5;
+        }
+        .survivors-toast b {
+          margin-right: 8px;
+        }
+        .survivors-toast[data-tone='danger'] {
+          border-color: #ff6a5e;
+        }
+        .survivors-toast[data-tone='gain'] {
+          border-color: #ffd45e;
+        }
+        .survivors-combo {
+          position: absolute;
+          left: 14px;
+          top: 66px;
+          color: #ffd45e;
+          font-size: 13px;
+          pointer-events: none;
+        }
+        .survivors-combo b {
+          font: 700 24px/1 monospace;
+        }
+        .survivors-combo small {
+          display: block;
+          margin-top: 2px;
+          color: #c9d8ff;
+          font-size: 13px;
+        }
+        .survivors-skills {
+          position: absolute;
+          right: 14px;
+          bottom: 62px;
+          z-index: 3;
+          display: flex;
+          align-items: flex-end;
+          gap: 12px;
+        }
+        .survivors-skills button {
+          display: grid;
+          place-items: center;
+          width: 60px;
+          height: 60px;
+          border-radius: 50%;
+          color: #dfe8ff;
+          background: #14265c;
+          border: 2px solid #6f8bd6;
+          font-size: 14px;
+          line-height: 1.25;
+          opacity: 0.75;
+          touch-action: none;
+          user-select: none;
+          -webkit-user-select: none;
+          -webkit-tap-highlight-color: transparent;
+        }
+        .survivors-skills small {
+          display: block;
+          color: #aebcea;
+          font-size: 12px;
+        }
+        .survivors-skills button[data-ready] {
+          opacity: 1;
+          color: #ffffff;
+          border-color: #9ff0dc;
+        }
+        .survivors-skills .survivors-burst {
+          border: 0;
+          background: conic-gradient(
+            #ffd45e var(--charge),
+            #31457f var(--charge)
+          );
+        }
+        .survivors-burst span {
+          display: grid;
+          place-content: center;
+          width: calc(100% - 8px);
+          height: calc(100% - 8px);
+          border-radius: 50%;
+          background: #14265c;
+        }
+        .survivors-burst[data-ready] span {
+          background: #cf2e26;
+        }
+        .survivors-burst[data-ready] small {
+          color: #ffffff;
+        }
+        [data-touch] .survivors-skills .survivors-roll {
+          width: 82px;
+          height: 82px;
+          font-size: 16px;
+        }
+        [data-touch] .survivors-skills .survivors-burst {
+          width: 72px;
+          height: 72px;
+          margin-bottom: 50px;
+        }
+        [data-touch] .survivors-skills {
+          gap: 4px;
+        }
+        .survivors-stick {
+          position: absolute;
+          z-index: 1;
+          width: 104px;
+          height: 104px;
+          margin: -52px 0 0 -52px;
+          border: 2px solid #9db7ff66;
+          border-radius: 50%;
+          background: #9db7ff14;
+          opacity: 0;
+          pointer-events: none;
+        }
+        .survivors-stick i {
+          position: absolute;
+          left: 30px;
+          top: 30px;
+          width: 40px;
+          height: 40px;
+          border-radius: 50%;
+          background: #ffffff66;
+        }
+        [data-touch][data-phase='playing'] canvas {
+          touch-action: none;
+        }
+        .survivors-kits {
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 10px;
+          width: min(660px, 100%);
+          margin-top: 18px;
+        }
+        .survivors-kits button {
+          padding: 12px 14px;
+          border: 1px solid #4a66ad;
+          background: #182a63;
+          text-align: left;
+          font-size: 14px;
+          line-height: 1.6;
+        }
+        .survivors-kits button[aria-checked='true'] {
+          border-color: #ffffff;
+          background: #2145a8;
+          box-shadow: inset 0 0 0 1px #ffffff;
+        }
+        .survivors-kits button:focus-visible {
+          outline: 2px solid #ffb3a8;
+          outline-offset: 2px;
+        }
+        .survivors-kits :is(strong, span, em) {
+          display: block;
+        }
+        .survivors-kits strong {
+          font-size: 15px;
+        }
+        .survivors-kits span {
+          color: #dfe8ff;
+        }
+        .survivors-kits em,
+        .survivors-choices em {
+          display: block;
+          color: #ffb3a8;
+          font-size: 14px;
+          font-style: normal;
+          line-height: 1.6;
+        }
+        .survivors-switch {
+          margin-top: 14px;
+          padding: 8px 12px;
+          color: #c9d8ff;
+          font-size: 14px;
+          text-decoration: underline;
+          text-underline-offset: 4px;
+        }
+        .survivors-sound {
+          margin-left: auto;
+        }
+        @media (max-width: 600px) {
+          .medium-survivors {
+            padding: 12px 0 10px;
+          }
+          .survivors-heading {
+            flex-wrap: wrap;
+            gap: 8px;
+          }
+          .survivors-ranking-button {
+            padding: 9px 10px;
+          }
+          .medium-survivors canvas,
+          .medium-survivors[data-mode='endless'] canvas,
+          .survivors-arena.has-result canvas {
+            height: clamp(430px, 70svh, 640px);
+          }
+          .survivors-overlay {
+            justify-content: flex-start;
+            padding: 64px 14px 56px;
+          }
+          .survivors-overlay::before,
+          .survivors-overlay::after {
+            content: '';
+            margin-block: auto;
+          }
+          .survivors-overlay > * {
+            flex-shrink: 0;
+          }
+          .survivors-choices,
+          .survivors-kits {
+            grid-template-columns: 1fr;
+            gap: 8px;
+            margin-top: 14px;
+          }
+          .survivors-choices button {
+            padding: 11px 14px 11px 50px;
+          }
+          .survivors-choice-mark {
+            position: absolute;
+            left: 15px;
+            top: 12px;
+          }
+          .survivors-kits button {
+            padding: 9px 12px;
+          }
+          .survivors-hero {
+            width: 52px;
+            height: 52px;
+            margin-bottom: 0;
+          }
+          .survivors-hud {
+            top: 8px;
+            left: 8px;
+            right: 8px;
+          }
+          .survivors-stat {
+            padding: 6px 8px;
+          }
+          .survivors-health {
+            min-width: 74px;
+          }
+          .survivors-clock {
+            font-size: 15px;
+          }
+          .survivors-clock small,
+          .survivors-combat > span,
+          .survivors-exit {
+            font-size: 0;
+          }
+          .survivors-combat {
+            gap: 6px;
+            padding: 2px;
+          }
+          .survivors-hud button {
+            width: 40px;
+            height: 40px;
+            font-size: 16px;
+          }
+          .survivors-hud .survivors-exit {
+            min-width: 40px;
+            justify-content: center;
+            gap: 0;
+          }
+          .survivors-exit span {
+            font-size: 22px;
+          }
+          .survivors-upgrade-tools {
+            flex-wrap: wrap;
+          }
         }
         @media (max-width: 950px) {
           .survivors-hud {

@@ -5,7 +5,8 @@ import { useEffect, useRef, useState } from 'react'
 import { useReward } from '../reward/components/RewardProvider'
 
 const DESKTOP_GAME = '(min-width: 769px) and (hover: hover) and (pointer: fine)'
-// Each device loads only its own game, after the avatar is pressed.
+// Each device starts with the game that suits it; the other one is loaded only
+// when it is asked for from inside a game.
 const loadGames = {
   desktop: () => import('../reward/components/SecretSurvivors'),
   mobile: () => import('../reward/components/SecretRunner')
@@ -76,7 +77,9 @@ export default function HomeIntro({ siteInfo, postCount, categoryOptions = [] })
     }
     const scroll =
       // The hidden theme's hero sits above the stage and pushes it off screen.
-      view === 'mobile' || (view === 'desktop' && rewardActive)
+      view === 'mobile' ||
+      (view === 'desktop' &&
+        (rewardActive || !window.matchMedia(DESKTOP_GAME).matches))
         ? requestAnimationFrame(() =>
             element.scrollIntoView?.({ block: 'start', behavior: 'auto' })
           )
@@ -117,9 +120,11 @@ export default function HomeIntro({ siteInfo, postCount, categoryOptions = [] })
     </span>
   )
 
-  async function openGame() {
+  async function openGame(wanted) {
     if (preparing || transition.current) return
-    const mode = window.matchMedia(DESKTOP_GAME).matches ? 'desktop' : 'mobile'
+    const mode =
+      wanted ||
+      (window.matchMedia(DESKTOP_GAME).matches ? 'desktop' : 'mobile')
     setLoadFailed(false)
     if (Games.current[mode]) {
       switchView(mode)
@@ -206,7 +211,7 @@ export default function HomeIntro({ siteInfo, postCount, categoryOptions = [] })
                     className='medium-portrait-frame medium-portrait-trigger'
                     aria-label={`${siteConfig('AUTHOR')} 的头像，开启刺猬夜行`}
                     aria-busy={preparing}
-                    onClick={openGame}
+                    onClick={() => openGame()}
                   >
                     {portrait}
                   </button>
@@ -235,6 +240,9 @@ export default function HomeIntro({ siteInfo, postCount, categoryOptions = [] })
               {LoadedGame && (
                 <LoadedGame
                   onClose={() => switchView('profile')}
+                  onSwitch={() =>
+                    openGame(view === 'mobile' ? 'desktop' : 'mobile')
+                  }
                   unlocked={unlocked}
                   onVictory={claimReward}
                 />

@@ -1,7 +1,10 @@
 import { formatSurvivalTime } from '../lib/survivorsLeaderboard'
 
 export default function SurvivorsLeaderboard({ board }) {
-  const rows = board.rows || []
+  const past = board.past || {}
+  const rows = (past.open ? past.rows : board.rows) || []
+  const loading = past.open ? !past.rows && !past.error : board.loading
+  const error = past.open ? past.error : board.loadError
   return (
     <section className='quill-leaderboard' aria-label='无限模式排行榜'>
       <div className='quill-board-summary'>
@@ -10,17 +13,31 @@ export default function SurvivorsLeaderboard({ board }) {
         </span>
         <span className='quill-board-tag'>TOP 20</span>
       </div>
-      {board.loading && (
+      {board.showPast && (
+        <div className='quill-seasons' role='group' aria-label='选择赛季'>
+          {['新玩法', '旧玩法'].map((label, i) => (
+            <button
+              key={label}
+              type='button'
+              aria-pressed={Boolean(past.open) === Boolean(i)}
+              onClick={() => board.showPast(Boolean(i))}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+      {loading && (
         <p className='quill-board-notice' role='status'>
           正在读取排行榜…
         </p>
       )}
-      {board.loadError && (
+      {error && (
         <p className='quill-board-notice' role='alert'>
-          {board.loadError}
+          {error}
         </p>
       )}
-      {!board.loading && !board.loadError && rows.length === 0 && (
+      {!loading && !error && rows.length === 0 && (
         <div className='quill-board-empty'>
           <span aria-hidden='true'>✧</span>
           <h4>第一段夜行，等你留下名字。</h4>
@@ -72,9 +89,15 @@ export default function SurvivorsLeaderboard({ board }) {
           <br />
           同分先到者在前，每个浏览器保留最佳纪录。
         </p>
-        <button type='button' disabled={board.loading} onClick={board.refresh}>
-          刷新排行 <span aria-hidden='true'>↻</span>
-        </button>
+        {!past.open && (
+          <button
+            type='button'
+            disabled={board.loading}
+            onClick={board.refresh}
+          >
+            刷新排行 <span aria-hidden='true'>↻</span>
+          </button>
+        )}
       </div>
       <style jsx>{`
         .quill-leaderboard {
@@ -101,6 +124,22 @@ export default function SurvivorsLeaderboard({ board }) {
           font-size: 22px;
           font-style: normal;
           line-height: 1;
+        }
+        .quill-seasons {
+          display: flex;
+          gap: 8px;
+          margin-top: 12px;
+        }
+        .quill-seasons button {
+          padding: 7px 14px;
+          border: 1px solid var(--line);
+          color: var(--muted);
+          font-size: 14px;
+        }
+        .quill-seasons button[aria-pressed='true'] {
+          border-color: var(--accent);
+          color: var(--accent);
+          font-weight: 700;
         }
         .quill-board-tag {
           font: 13px monospace;

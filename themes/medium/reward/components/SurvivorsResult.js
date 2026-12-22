@@ -76,39 +76,49 @@ export default function SurvivorsResult({
       <p className='quill-result-note'>
         {done
           ? board.message
-          : board.loadError
-            ? '排名暂不可用，你仍可上传成绩或稍后查看榜单。'
-            : '给这次夜行留个名字。预计排名以提交时榜单为准，保留你的最佳成绩。'}
+          : board.closed
+            ? '新玩法的排行榜还没开放，这局先记在本机。'
+            : board.loadError
+              ? '排名暂不可用，你仍可上传成绩或稍后查看榜单。'
+              : '给这次夜行留个名字。预计排名以提交时榜单为准，保留你的最佳成绩。'}
       </p>
-      <form onSubmit={board.submit}>
-        <label className='quill-sr-only' htmlFor='quill-nickname'>
-          排行榜昵称
-        </label>
-        <input
-          id='quill-nickname'
-          name='nickname'
-          placeholder='昵称（1–16 字）'
-          value={board.nickname}
-          onChange={event => board.setNickname(event.target.value)}
-          maxLength={32}
-          required
-          autoComplete='nickname'
-          disabled={busy || done}
-          aria-describedby='quill-upload-note'
-        />
-        <button className='quill-upload' type='submit' disabled={busy || done}>
-          {busy ? '上传中…' : done ? '已上传 ✓' : '上传成绩 ↗'}
-        </button>
-      </form>
-      <p id='quill-upload-note' className='quill-privacy'>
-        {done
-          ? '昵称与最佳成绩已公开。'
-          : busy
-            ? '正在提交本局成绩…'
-            : board.status === 'error'
-              ? '提交尚未确认，可以重试。'
-              : '点击上传才会公开昵称与成绩，无需登录。'}
-      </p>
+      {!board.closed && (
+        <form onSubmit={board.submit}>
+          <label className='quill-sr-only' htmlFor='quill-nickname'>
+            排行榜昵称
+          </label>
+          <input
+            id='quill-nickname'
+            name='nickname'
+            placeholder='昵称（1–16 字）'
+            value={board.nickname}
+            onChange={event => board.setNickname(event.target.value)}
+            maxLength={32}
+            required
+            autoComplete='nickname'
+            disabled={busy || done}
+            aria-describedby='quill-upload-note'
+          />
+          <button
+            className='quill-upload'
+            type='submit'
+            disabled={busy || done}
+          >
+            {busy ? '上传中…' : done ? '已上传 ✓' : '上传成绩 ↗'}
+          </button>
+        </form>
+      )}
+      {!board.closed && (
+        <p id='quill-upload-note' className='quill-privacy'>
+          {done
+            ? '昵称与最佳成绩已公开。'
+            : busy
+              ? '正在提交本局成绩…'
+              : board.status === 'error'
+                ? '提交尚未确认，可以重试。'
+                : '点击上传才会公开昵称与成绩，无需登录。'}
+        </p>
+      )}
       {board.status === 'error' && (
         <p className='quill-upload-error' role='alert'>
           {board.message}
@@ -116,7 +126,7 @@ export default function SurvivorsResult({
       )}
       <div className='quill-result-actions'>
         <button type='button' onClick={onRestart}>
-          {attempted ? '再来一局' : '不上传，再来一局'}
+          {attempted || board.closed ? '再来一局' : '不上传，再来一局'}
         </button>
         <button
           type='button'

@@ -272,3 +272,37 @@ test('streamed large body, malformed JSON and missing Origin are rejected', asyn
   )
   assert.equal(noOrigin.status, 403)
 })
+
+test('two open seasons keep separate tables, and a closed one is refused', async t => {
+  const { env, call, advance } = setup(t)
+  env.SEASONS = 'endless-v1, endless-v2'
+  const playerId = '11111111-1111-4111-8111-111111111111'
+  for (const [season, durationMs] of [
+    ['endless-v1', 9000],
+    ['endless-v2', 3000]
+  ]) {
+    const { body: run } = await call('/v1/runs', { playerId, season })
+    advance(10000)
+    const sent = await call('/v1/scores', {
+      runId: run.id,
+      token: run.token,
+      nickname: '刺猬',
+      durationMs,
+      kills: 3,
+      bosses: 0,
+      level: 1
+    })
+    assert.equal(sent.status, 200)
+  }
+  for (const [season, durationMs] of [
+    ['endless-v1', 9000],
+    ['endless-v2', 3000]
+  ]) {
+    const { body } = await call(`/v1/leaderboard?season=${season}`)
+    assert.deepEqual(
+      body.entries.map(row => row.durationMs),
+      [durationMs]
+    )
+  }
+  assert.equal((await call('/v1/leaderboard?season=endless-v3')).status, 409)
+})

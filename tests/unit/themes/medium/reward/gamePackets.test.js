@@ -29,7 +29,7 @@ it('gives each night packet its own effect and clears it once collected', () => 
   expect(heal.player.hp).toBe(3)
 
   const magnet = nightWith('magnet')
-  magnet.gems = [{ x: 900, y: 900, value: 1 }]
+  magnet.gems = [{ x: 400, y: 400, value: 1 }]
   stepNight(magnet, {}, 1 / 60, 800, 600)
   expect(magnet.gems[0].attracted).toBe(true)
 

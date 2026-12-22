@@ -1,13 +1,30 @@
 // Small, deterministic simulation. Rendering and browser lifecycle live elsewhere.
+import {
+  DEEP_NIGHT,
+  LIMITS,
+  burst,
+  collectExperience,
+  cue,
+  distance,
+  effect,
+  hit,
+  hurtPlayer,
+  random,
+  toast
+} from './nightCore'
+import { direct, lampDone, openChest } from './nightDirector'
+import {
+  moveEnemy,
+  segmentHitTime,
+  updateHazards,
+  updateZones
+} from './nightFoes'
+import { offerRemedies, takeRemedy } from './nightRemedies'
+import { UPGRADES, applyUpgrade, upgradeAvailable } from './survivorsUpgrades'
+export { LIMITS } from './nightCore'
+export { UPGRADES } from './survivorsUpgrades'
+
 export const RUN_SECONDS = 60
-export const LIMITS = {
-  enemies: 96,
-  shots: 160,
-  gems: 100,
-  sparks: 80,
-  hazards: 96,
-  effects: 40
-}
 // 药包：夜里散落的补给，走过去才会捡起。
 export const PACKETS = {
   heal: { name: '感冒冲剂', detail: '恢复 2 点生命' },
@@ -16,8 +33,6 @@ export const PACKETS = {
 }
 const PACKET_KINDS = Object.keys(PACKETS)
 const PACKET_LIFE = 14
-import { UPGRADES, applyUpgrade, upgradeAvailable } from './survivorsUpgrades'
-export { UPGRADES } from './survivorsUpgrades'
 
 export function createRun(seed = Date.now(), mode = 'intro') {
   const intro = mode !== 'endless'
@@ -26,12 +41,49 @@ export function createRun(seed = Date.now(), mode = 'intro') {
     visualSeed: (seed ^ 0x9e3779b9) >>> 0 || 1,
     // Separate stream: packets must not shift enemy spawns or upgrade offers.
     packetSeed: (seed ^ 0x51ed270b) >>> 0 || 1,
+    eventSeed: (seed ^ 0x2f6e2b1d) >>> 0 || 1,
+    kit: null,
+    mods: {
+      damage: 1,
+      foeSpeed: 1,
+      foeCount: 1,
+      foeHp: 1,
+      xp: 1,
+      energy: 1,
+      hurt: 0,
+      chest: 1,
+      noPackets: false
+    },
+    energy: 0,
+    combo: 0,
+    comboClock: 0,
+    comboBest: 0,
+    grazes: 0,
+    slowmo: 0,
+    hitstop: 0,
+    shake: 0,
+    hurtFlash: 0,
+    calm: 0,
+    bossCount: 0,
+    nextEvent: 18,
+    eventCount: 0,
+    rainLeft: 0,
+    rainClock: 0,
+    pendingBargains: 0,
+    bargain: [],
+    remedies: [],
+    toast: null,
+    chests: [],
+    rings: [],
+    zones: [],
+    floats: [],
+    cues: [],
     nextPacket: intro ? 12 : 20,
     packets: [],
     packetNote: null,
     mode: intro ? 'intro' : 'endless',
     wave: 1,
-    nextBoss: 60,
+    nextBoss: intro ? 38 : 60,
     nextElite: 30,
     bosses: 0,
     phase: 'ready',
@@ -50,6 +102,7 @@ export function createRun(seed = Date.now(), mode = 'intro') {
     stormClock: 0,
     novaClock: 0,
     leechKills: 0,
+    leechClock: 0,
     choices: [],
     spawnClock: 0,
     shotClock: 0,
@@ -76,7 +129,14 @@ export function createRun(seed = Date.now(), mode = 'intro') {
       shieldClock: 0,
       regenClock: 0,
       facing: 1,
-      moving: false
+      moving: false,
+      rolling: 0,
+      rollClock: 0,
+      rollEvery: 2.2,
+      rollPower: 2,
+      rollX: 1,
+      rollY: 0,
+      grazed: false
     },
     enemies: [],
     shots: [],
@@ -87,18 +147,6 @@ export function createRun(seed = Date.now(), mode = 'intro') {
     nextId: 1
   }
 }
-
-function random(run, stream = false) {
-  const key =
-    stream === 'packet' ? 'packetSeed' : stream ? 'visualSeed' : 'seed'
-  let x = run[key]
-  x ^= x << 13
-  x ^= x >>> 17
-  x ^= x << 5
-  run[key] = x >>> 0
-  return run[key] / 4294967296
-}
-const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y)
 
 export function offerUpgrades(run, exclude = []) {
   const pool = UPGRADES.filter(u => upgradeAvailable(run, u))
@@ -147,32 +195,83 @@ export function chooseUpgrade(run, id) {
   applyUpgrade(run, id)
   run.choices = []
   run.pendingUpgrades = Math.max(0, run.pendingUpgrades - 1)
-  if (run.pendingUpgrades) offerUpgrades(run)
-  else run.phase = 'playing'
+  resume(run)
   return true
 }
 
-function collectExperience(run, value) {
-  const reward =
-    value * (1 + (run.upgrades.scholar || 0) * 0.12) + run.xpFraction
-  const whole = Math.floor(reward + 1e-9)
-  run.xpFraction = Math.max(0, reward - whole)
-  run.xp += whole
-  run.xpEarned += whole
-  // Keep a fixed display window so continuous pickups cannot inflate one popup.
-  if (run.pickupFlash <= 0) {
-    run.pickupValue = 0
-    run.pickupFlash = 0.65
-  }
-  run.pickupValue += whole
+/** Decisions queue up: every earned level first, then the boss's remedy. */
+function resume(run) {
+  if (run.pendingUpgrades) offerUpgrades(run)
+  else if (!run.pendingBargains || !offerRemedies(run, random))
+    run.phase = 'playing'
 }
 
-function dropExperience(run, enemy, value) {
-  // Retire the oldest drop at capacity, banking its XP, and keep the new drop
-  // at the kill. Never teleport a nearby kill's reward into an off-screen gem.
-  if (run.gems.length >= LIMITS.gems)
-    collectExperience(run, run.gems.shift().value)
-  run.gems.push({ x: enemy.x, y: enemy.y, value, age: 0, attracted: false })
+export function chooseRemedy(run, id = null) {
+  if (!takeRemedy(run, id)) return false
+  resume(run)
+  return true
+}
+
+const ROLL_TIME = 0.26
+const ROLL_SPEED = 560
+export const BURST_REACH = 235
+
+/** A roll is short, untouchable, and hurts whatever it goes through. */
+export function roll(run, input = {}) {
+  const p = run.player
+  if (run.phase !== 'playing' || p.rollClock > 0 || p.rolling > 0) return false
+  const length = Math.hypot(input.x || 0, input.y || 0)
+  p.rollX = length ? input.x / length : p.facing
+  p.rollY = length ? input.y / length : 0
+  p.rolling = ROLL_TIME
+  p.rollClock = p.rollEvery * (1 - 0.15 * (run.upgrades.roll || 0))
+  p.grazed = false
+  p.rollHits = []
+  if (run.upgrades.wheel) scatter(run, 8, 1.2)
+  cue(run, 'roll')
+  return true
+}
+
+function scatter(run, count, power) {
+  const p = run.player
+  for (let i = 0; i < count && run.shots.length < LIMITS.shots; i++) {
+    const angle = (i * Math.PI * 2) / count
+    run.shots.push({
+      x: p.x,
+      y: p.y,
+      vx: Math.cos(angle) * p.shotSpeed,
+      vy: Math.sin(angle) * p.shotSpeed,
+      life: 0.9,
+      hits: [],
+      damage: p.damage * power,
+      pierce: p.pierce + 1
+    })
+  }
+}
+
+/** 炸毛：清掉近身弹幕，把围上来的都推出去。 */
+export function release(run) {
+  const p = run.player
+  if (run.phase !== 'playing' || run.energy < 100) return false
+  run.energy = 0
+  run.shake = Math.max(run.shake, 0.35)
+  p.invincible = Math.max(p.invincible, 0.8)
+  const reach = BURST_REACH + (run.upgrades.fury || 0) * 20
+  run.hazards = run.hazards.filter(h => distance(h, p) > reach + 40)
+  run.rings = []
+  const power = 6 * (1 + (run.upgrades.fury || 0) * 0.35)
+  for (const e of [...run.enemies]) {
+    const d = distance(e, p) || 1
+    if (e.hp <= 0 || d > reach + e.radius) continue
+    if (e.kind !== 'boss') e.frozen = 0.5
+    hit(run, e, p.damage * power * (e.kind === 'boss' ? 1.6 : 1), {
+      big: true,
+      push: { x: ((e.x - p.x) / d) * 620, y: ((e.y - p.y) / d) * 620 }
+    })
+  }
+  effect(run, { kind: 'burst', x: p.x, y: p.y, radius: reach, life: 0.5 })
+  cue(run, 'burst')
+  return true
 }
 
 function resolveLevels(run) {
@@ -184,136 +283,10 @@ function resolveLevels(run) {
     run.nextXp =
       run.mode === 'intro'
         ? run.nextXp + 4
-        : 5 + growth * 3 + Math.floor(Math.max(0, growth - 4) ** 2 * 0.4)
+        : 5 + growth * 3 + Math.floor(Math.max(0, growth - 4) ** 2 * 1.1)
   }
-  if (run.pendingUpgrades) offerUpgrades(run)
-}
-
-function spawn(run, width, height, boss = false, elite = false) {
-  if (run.enemies.length >= LIMITS.enemies) {
-    if (!boss && !elite) return
-    const expendable = run.enemies.findIndex(
-      e => e.kind !== 'boss' && (!elite || !e.elite)
-    )
-    if (expendable < 0) return
-    run.enemies.splice(expendable, 1)
-  }
-  const side = Math.floor(random(run) * 4)
-  const along = random(run) * 2 - 1
-  const x =
-    side < 2 ? (side === 0 ? -1 : 1) * (width / 2 + 28) : (along * width) / 2
-  const y =
-    side >= 2 ? (side === 2 ? -1 : 1) * (height / 2 + 28) : (along * height) / 2
-  let kind = boss
-    ? 'boss'
-    : run.time > 18 && random(run) < 0.3
-      ? 'moth'
-      : 'blob'
-  if (!boss && run.mode === 'endless' && run.time > 45) {
-    const roll = random(run)
-    if (roll < 0.2) kind = 'charger'
-    else if (roll < 0.35) kind = 'tank'
-  }
-  const pressure = run.mode === 'endless' ? Math.max(0, run.wave - 1) : 0
-  // After four minutes, health growth eventually outpaces an established build.
-  const endurance =
-    run.mode === 'endless'
-      ? Math.min(1000, 1.11 ** Math.max(0, run.wave - 8))
-      : 1
-  const hp = boss
-    ? run.mode === 'intro'
-      ? 110
-      : 110 + pressure * 70
-    : kind === 'moth'
-      ? 2 + Math.floor(run.time / 40)
-      : 2 + Math.floor(run.time / 24)
-  run.enemies.push({
-    id: run.nextId++,
-    x: run.player.x + x,
-    y: run.player.y + y,
-    kind,
-    hp:
-      (hp + (boss ? 0 : pressure)) *
-      (kind === 'tank' ? 2.5 : 1) *
-      (elite ? 3 : 1) *
-      endurance,
-    maxHp:
-      (hp + (boss ? 0 : pressure)) *
-      (kind === 'tank' ? 2.5 : 1) *
-      (elite ? 3 : 1) *
-      endurance,
-    radius: boss ? 25 : elite ? 18 : kind === 'tank' ? 16 : 11,
-    elite,
-    xpValue: boss
-      ? 20 + pressure * 5
-      : (1 + Math.floor(pressure / 3)) * (elite ? 5 : kind === 'tank' ? 3 : 1),
-    slow: 0,
-    frozen: 0,
-    attackClock: boss ? 3 : 2,
-    warning: 0,
-    dash: 0,
-    speed:
-      run.mode === 'intro'
-        ? boss
-          ? 43
-          : kind === 'moth'
-            ? 88
-            : 38 + run.time * 0.32
-        : Math.min(
-            180,
-            (boss ? 43 : kind === 'moth' ? 88 : kind === 'tank' ? 27 : 42) +
-              pressure * 5
-          ),
-    flash: 0,
-    orbitHit: 0
-  })
-}
-
-function burst(run, x, y, color) {
-  if (run.quality === 'low') return
-  for (let i = 0; i < 5 && run.sparks.length < LIMITS.sparks; i++) {
-    const angle = random(run, run.mode === 'endless') * Math.PI * 2
-    const speed = 20 + random(run, run.mode === 'endless') * 65
-    run.sparks.push({
-      x,
-      y,
-      vx: Math.cos(angle) * speed,
-      vy: Math.sin(angle) * speed,
-      life: 0.35,
-      color
-    })
-  }
-}
-
-function hit(run, enemy, damage) {
-  if (enemy.hp <= 0) return
-  if (enemy.hp < enemy.maxHp / 2)
-    damage *= 1 + (run.upgrades.execute || 0) * 0.25
-  enemy.hp -= damage
-  enemy.flash = 0.09
-  if (enemy.hp > 0) return
-  run.kills++
-  if (enemy.kind === 'boss') {
-    run.bossDefeated = true
-    run.bosses++
-    run.player.hp =
-      run.mode === 'intro'
-        ? run.player.maxHp
-        : Math.min(run.player.maxHp, run.player.hp + 2)
-  }
-  if (run.upgrades.leech) {
-    run.leechKills++
-    if (run.leechKills >= 42 - run.upgrades.leech * 7) {
-      run.leechKills = 0
-      run.player.hp = Math.min(run.player.maxHp, run.player.hp + 1)
-    }
-  }
-  if (enemy.kind === 'boss') {
-    run.rerolls = Math.min(5, run.rerolls + 1)
-    for (const gem of run.gems) gem.attracted = true
-  }
-  dropExperience(run, enemy, enemy.xpValue || (enemy.kind === 'boss' ? 20 : 1))
-  burst(run, enemy.x, enemy.y, enemy.kind === 'boss' ? '#e6b785' : '#a9c7af')
+  if (run.pendingUpgrades) cue(run, 'level')
+  if (run.pendingUpgrades || run.pendingBargains) resume(run)
 }
 
 export function orbitPositions(run) {
@@ -328,28 +301,6 @@ export function orbitPositions(run) {
         Math.sin(angle) * (57 + (run.upgrades.resonance || 0) * 8)
     }
   })
-}
-
-// Return the first intersection with a circle along this frame's travel.
-// Entry time, rather than spawn order or center distance, determines piercing.
-function segmentHitTime(from, to, point, radius) {
-  const dx = to.x - from.x,
-    dy = to.y - from.y
-  const ox = from.x - point.x,
-    oy = from.y - point.y
-  const offset = ox * ox + oy * oy - radius * radius
-  if (offset <= 0) return 0
-  const length = dx * dx + dy * dy
-  if (!length) return Infinity
-  const projection = ox * dx + oy * dy
-  const discriminant = projection * projection - length * offset
-  if (projection >= 0 || discriminant < 0) return Infinity
-  const time = (-projection - Math.sqrt(discriminant)) / length
-  return time <= 1 ? time : Infinity
-}
-
-function effect(run, data) {
-  if (run.effects.length < LIMITS.effects) run.effects.push(data)
 }
 
 function castAbilities(run, dt) {
@@ -412,96 +363,11 @@ function castAbilities(run, dt) {
   }
 }
 
-function hurtPlayer(run) {
-  const p = run.player
-  if (p.invincible > 0) return
-  if (p.shield) {
-    p.shield = false
-    p.shieldClock = 0
-  } else p.hp = Math.max(0, p.hp - 1)
-  p.invincible = run.mode === 'intro' ? 1 : 0.8
-  if (!p.hp) run.phase = 'lost'
-}
-
-function moveEnemy(run, e, dt) {
-  const p = run.player
-  e.slow = Math.max(0, (e.slow || 0) - dt)
-  e.frozen = Math.max(0, (e.frozen || 0) - dt)
-  if (e.frozen > 0) return
-  if (run.mode === 'endless' && (e.kind === 'charger' || e.kind === 'boss')) {
-    if (e.warning > 0) {
-      e.warning = Math.max(0, e.warning - dt)
-      if (e.warning === 0) {
-        if (e.kind === 'charger') e.dash = 0.55
-        else {
-          const count = Math.min(12, 6 + Math.floor(run.wave / 3))
-          const aim = Math.atan2(p.y - e.y, p.x - e.x)
-          for (
-            let i = 0;
-            i < count && run.hazards.length < LIMITS.hazards;
-            i++
-          ) {
-            const angle = aim + (i * Math.PI * 2) / count
-            const speed = Math.min(160, 95 + run.wave * 3)
-            run.hazards.push({
-              x: e.x,
-              y: e.y,
-              vx: Math.cos(angle) * speed,
-              vy: Math.sin(angle) * speed,
-              life: 5
-            })
-          }
-        }
-        e.attackClock = e.kind === 'boss' ? 4.5 : 3.5
-      }
-      return
-    }
-    if (e.dash > 0) {
-      e.dash = Math.max(0, e.dash - dt)
-      const speed =
-        Math.min(310, 250 + run.wave * 3) *
-        (e.slow ? 1 - (run.upgrades.frost || 0) * 0.12 : 1)
-      e.x += e.dx * speed * dt
-      e.y += e.dy * speed * dt
-      return
-    }
-    e.attackClock -= dt
-    if (e.attackClock <= 0 && distance(e, p) < 430) {
-      const angle = Math.atan2(p.y - e.y, p.x - e.x)
-      e.dx = Math.cos(angle)
-      e.dy = Math.sin(angle)
-      e.warning = e.kind === 'boss' ? 0.9 : 0.7
-      return
-    }
-  }
-  const d = distance(e, p) || 1
-  const speed = e.speed * (e.slow ? 1 - (run.upgrades.frost || 0) * 0.12 : 1)
-  e.x += ((p.x - e.x) / d) * speed * dt
-  e.y += ((p.y - e.y) / d) * speed * dt
-}
-
-function updateHazards(run, dt) {
-  for (const hazard of run.hazards) {
-    if (hazard.life <= 0) continue
-    const from = { x: hazard.x, y: hazard.y }
-    const travel = Math.min(dt, hazard.life)
-    hazard.x += hazard.vx * travel
-    hazard.y += hazard.vy * travel
-    hazard.life -= dt
-    if (segmentHitTime(from, hazard, run.player, 13) !== Infinity) {
-      hurtPlayer(run)
-      hazard.life = 0
-      if (run.phase === 'lost') break
-    }
-  }
-  run.hazards = run.hazards.filter(h => h.life > 0)
-}
-
 // At most one packet waits at a time, near enough to reach but never underfoot.
 function updatePackets(run, dt, width, height) {
   const p = run.player
   if (run.packetNote && (run.packetNote.life -= dt) <= 0) run.packetNote = null
-  if (run.time >= run.nextPacket) {
+  if (run.time >= run.nextPacket && !run.mods.noPackets) {
     const angle = random(run, 'packet') * Math.PI * 2
     const reach = Math.max(120, Math.min(width, height) * 0.42)
     // A hurt hedgehog gets medicine; otherwise any packet may turn up.
@@ -531,12 +397,18 @@ function updatePackets(run, dt, width, height) {
         if (enemy.kind !== 'boss') enemy.frozen = 2.5
     run.packetNote = { kind: packet.kind, life: 2 }
     burst(run, packet.x, packet.y, '#ffffff')
+    cue(run, 'packet')
     return false
   })
 }
 
 export function stepRun(run, input, elapsed, width = 900, height = 400) {
   if (!Number.isFinite(elapsed) || elapsed <= 0) return
+  // A few frozen frames give the heaviest blows their weight.
+  if (run.hitstop > 0 && run.phase === 'playing') {
+    run.hitstop = Math.max(0, run.hitstop - elapsed)
+    return
+  }
   // Catch up short frame stalls in bounded slices without skipping collisions.
   let remaining = Math.min(elapsed, 0.1)
   while (remaining > 1e-9 && run.phase === 'playing') {
@@ -552,19 +424,51 @@ function stepFrame(run, input, elapsed, width, height) {
   const p = run.player
   run.time += dt
   run.wave = 1 + Math.floor(run.time / 30)
+  if (
+    run.mode === 'endless' &&
+    DEEP_NIGHT.some(t => run.time >= t && run.time - dt < t)
+  ) {
+    toast(run, '夜更深了', '从现在起，每次受伤多掉 1 点生命', 'danger')
+    cue(run, 'event')
+  }
   if (run.mode === 'intro' && run.time >= RUN_SECONDS) {
     run.time = RUN_SECONDS
     run.phase = 'won'
+    cue(run, 'won')
     return
   }
-  const length = Math.hypot(input.x, input.y) || 1
-  p.x += (input.x / length) * p.speed * dt
-  p.y += (input.y / length) * p.speed * dt
-  p.moving = Boolean(input.x || input.y)
-  if (input.x) p.facing = input.x > 0 ? 1 : -1
+  const ix = input.x || 0,
+    iy = input.y || 0
+  // A stick may lean halfway; keys always arrive at full tilt.
+  const length = Math.max(1, Math.hypot(ix, iy))
+  p.rollClock = Math.max(0, p.rollClock - dt)
+  if (p.rolling > 0) {
+    p.rolling = Math.max(0, p.rolling - dt)
+    p.x += p.rollX * ROLL_SPEED * dt
+    p.y += p.rollY * ROLL_SPEED * dt
+    // Coming out of a roll leaves one breath to get clear.
+    if (!p.rolling) p.invincible = Math.max(p.invincible, 0.12)
+  } else {
+    p.x += (ix / length) * p.speed * dt
+    p.y += (iy / length) * p.speed * dt
+  }
+  p.moving = Boolean(ix || iy)
+  if (ix) p.facing = ix > 0 ? 1 : -1
   p.invincible = Math.max(0, p.invincible - dt)
 
-  run.pickupFlash = Math.max(0, run.pickupFlash - dt)
+  for (const key of [
+    'pickupFlash',
+    'slowmo',
+    'shake',
+    'hurtFlash',
+    'leechClock'
+  ])
+    run[key] = Math.max(0, run[key] - dt)
+  if (run.combo && (run.comboClock -= dt) <= 0) run.combo = 0
+  if (run.toast && (run.toast.life -= dt) <= 0) run.toast = null
+  run.floats = run.floats.filter(item => (item.life -= dt) > 0)
+  // Time thickens for everyone else after a perfect dodge.
+  const foeDt = run.slowmo > 0 ? dt * 0.35 : dt
   run.effects = run.effects.filter(effect => (effect.life -= dt) > 0)
   if (run.upgrades.guard && !p.shield) {
     p.shieldClock += dt
@@ -580,28 +484,7 @@ function stepFrame(run, input, elapsed, width, height) {
       p.regenClock = 0
     }
   }
-  run.spawnClock -= dt
-  if (run.spawnClock <= 0) {
-    const count =
-      run.mode === 'intro'
-        ? 1 + Math.floor(run.time / 22)
-        : Math.min(10, 2 + Math.floor(run.wave / 2))
-    for (let i = 0; i < count; i++) spawn(run, width, height)
-    run.spawnClock =
-      run.mode === 'intro'
-        ? Math.max(0.22, 0.65 - run.time * 0.004)
-        : Math.max(0.2, 0.65 - run.wave * 0.035)
-  }
-  if (run.time >= run.nextBoss) {
-    run.nextBoss = run.mode === 'intro' ? Infinity : run.nextBoss + 60
-    run.bossSpawned = true
-    spawn(run, width, height, true)
-  }
-
-  if (run.mode === 'endless' && run.time >= run.nextElite) {
-    spawn(run, width, height, false, true)
-    run.nextElite += 30
-  }
+  direct(run, dt, width, height)
   run.shotClock -= dt
   if (run.shotClock <= 0 && run.enemies.length) {
     const targets = run.enemies
@@ -633,6 +516,7 @@ function stepFrame(run, input, elapsed, width, height) {
         })
       }
       run.shotClock = p.rate
+      cue(run, 'fire')
     }
   }
   updatePackets(run, dt, width, height)
@@ -641,7 +525,8 @@ function stepFrame(run, input, elapsed, width, height) {
   for (const e of run.enemies) {
     if (e.hp <= 0) continue
     const d = distance(e, p) || 1
-    moveEnemy(run, e, dt)
+    moveEnemy(run, e, foeDt)
+    if (e.hp <= 0) continue
 
     e.flash = Math.max(0, e.flash - dt)
     e.orbitHit = Math.max(0, e.orbitHit - dt)
@@ -649,7 +534,27 @@ function stepFrame(run, input, elapsed, width, height) {
       hit(run, e, p.damage * (1 + (run.upgrades.resonance || 0) * 0.4))
       e.orbitHit = 0.45
     }
-    if (e.hp > 0 && distance(e, p) < e.radius + 10 && !p.invincible) {
+    if (
+      p.rolling > 0 &&
+      !p.rollHits.includes(e.id) &&
+      distance(e, p) < e.radius + 20
+    ) {
+      p.rollHits.push(e.id)
+      hit(
+        run,
+        e,
+        p.damage * p.rollPower * (1 + 0.5 * (run.upgrades.roll || 0)),
+        {
+          push: { x: ((e.x - p.x) / d) * 420, y: ((e.y - p.y) / d) * 420 }
+        }
+      )
+    }
+    if (
+      e.hp > 0 &&
+      distance(e, p) < e.radius + 9 &&
+      !p.invincible &&
+      !p.rolling
+    ) {
       hurtPlayer(run)
       e.x -= ((p.x - e.x) / d) * 35
       e.y -= ((p.y - e.y) / d) * 35
@@ -679,14 +584,23 @@ function stepFrame(run, input, elapsed, width, height) {
     collisions.sort((a, b) => a.time - b.time || a.enemy.id - b.enemy.id)
     for (const { enemy: e } of collisions) {
       if (shot.hits.length > shot.pierce) break
-      hit(run, e, shot.damage)
+      hit(run, e, shot.damage, {
+        push: { x: shot.vx * 0.22, y: shot.vy * 0.22 }
+      })
       if (run.upgrades.frost) e.slow = 2
       shot.hits.push(e.id)
       if (shot.hits.length > shot.pierce) shot.life = 0
     }
   }
-  updateHazards(run, dt)
+  updateHazards(run, foeDt)
   if (run.phase === 'lost') return
+  updateZones(run, foeDt, lampDone)
+  if (run.phase === 'lost') return
+  run.chests = run.chests.filter(chest => {
+    if (distance(chest, p) < 26) openChest(run)
+    else return (chest.life -= dt) > 0
+    return false
+  })
   run.enemies = run.enemies.filter(e => e.hp > 0 && !e.escaped)
   run.shots = run.shots.filter(s => s.life > 0)
   for (const gem of run.gems) {

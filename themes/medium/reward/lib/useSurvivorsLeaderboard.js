@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   estimateLeaderboardRank,
   loadLeaderboard,
+  PAST_SEASON,
   savedNickname,
   submitLeaderboardRun
 } from './survivorsLeaderboard'
@@ -10,6 +11,8 @@ export function useSurvivorsLeaderboard({ entry, finished, active }) {
   const [rows, setRows] = useState(null)
   const [loadError, setLoadError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [closed, setClosed] = useState(false)
+  const [past, setPast] = useState({ open: false, rows: null, error: '' })
   const [nickname, setNickname] = useState(savedNickname)
   const [status, setStatus] = useState('idle')
   const [message, setMessage] = useState('')
@@ -43,9 +46,15 @@ export function useSurvivorsLeaderboard({ entry, finished, active }) {
     setLoadError('')
     try {
       const data = await loadLeaderboard()
-      if (mounted.current && id === loadId.current) setRows(data.entries)
+      if (mounted.current && id === loadId.current) {
+        setClosed(false)
+        setRows(data.entries)
+      }
     } catch (error) {
-      if (mounted.current && id === loadId.current) setLoadError(error.message)
+      if (mounted.current && id === loadId.current) {
+        setClosed(Boolean(error.closed))
+        setLoadError(error.message)
+      }
     } finally {
       if (mounted.current && id === loadId.current) setLoading(false)
     }
@@ -56,6 +65,20 @@ export function useSurvivorsLeaderboard({ entry, finished, active }) {
   useEffect(() => {
     if (finished && entry?.result) refresh()
   }, [finished, entry?.result, refresh])
+
+  // Last season stays readable, loaded only when someone asks for it.
+  async function showPast(open) {
+    setPast(current => ({ ...current, open, error: '' }))
+    if (!open || past.rows) return
+    try {
+      const data = await loadLeaderboard(PAST_SEASON)
+      if (mounted.current)
+        setPast(current => ({ ...current, rows: data.entries }))
+    } catch (error) {
+      if (mounted.current)
+        setPast(current => ({ ...current, error: error.message }))
+    }
+  }
 
   async function submit(event) {
     event.preventDefault()
@@ -96,6 +119,9 @@ export function useSurvivorsLeaderboard({ entry, finished, active }) {
     rows,
     loadError,
     loading,
+    closed,
+    past,
+    showPast,
     nickname,
     setNickname,
     status,

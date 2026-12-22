@@ -111,10 +111,15 @@ async function topScores(env, season) {
 
 async function route(request, env, now) {
   const url = new URL(request.url)
-  const season = env.SEASON || 'endless-v1'
+  // Several seasons can be open at once: a new blog build and the one it
+  // replaces both keep working, and each only ever sees its own table.
+  const seasons = (env.SEASONS || env.SEASON || 'endless-v1')
+    .split(',')
+    .map(s => s.trim())
+    .filter(Boolean)
   if (request.method === 'GET' && url.pathname === '/v1/leaderboard') {
-    if (url.searchParams.get('season') !== season)
-      fail(409, '排行榜已换季，请刷新博客。')
+    const season = url.searchParams.get('season')
+    if (!seasons.includes(season)) fail(409, '排行榜已换季，请刷新博客。')
     return topScores(env, season)
   }
   if (request.method !== 'POST') fail(405, '不支持此请求方式。')
@@ -128,7 +133,8 @@ async function route(request, env, now) {
   )
   const body = await readBody(request)
   if (url.pathname === '/v1/runs') {
-    if (body.season !== season) fail(409, '排行榜已换季，请刷新博客。')
+    const { season } = body
+    if (!seasons.includes(season)) fail(409, '排行榜已换季，请刷新博客。')
     if (typeof body.playerId !== 'string' || !UUID.test(body.playerId))
       fail(400, '玩家标识无效。')
     const id = crypto.randomUUID()
@@ -157,7 +163,8 @@ async function route(request, env, now) {
     .first()
   if (!run) fail(403, '本局凭证无效。')
   if (run.expires_at < now) fail(410, '本局成绩已过期，请重新挑战。')
-  if (run.season !== season) fail(409, '排行榜已换季，请重新挑战。')
+  const { season } = run
+  if (!seasons.includes(season)) fail(409, '排行榜已换季，请重新挑战。')
   if (!run.submitted_at) {
     const nickname = validateScore(body, run, now)
     // One transaction: first submission wins, and only the persisted result can
