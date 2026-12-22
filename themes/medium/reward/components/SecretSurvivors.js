@@ -970,6 +970,8 @@ export default function SecretSurvivors({
               <SurvivorsResult
                 result={rankingEntry.result}
                 board={leaderboard}
+                improved={improved}
+                comboBest={hud.comboBest}
                 onRestart={() => actions.current?.restart()}
                 onClose={onClose}
                 onDetails={openRankings}

@@ -3,6 +3,8 @@ import { formatSurvivalTime } from '../lib/survivorsLeaderboard'
 export default function SurvivorsResult({
   result,
   board,
+  improved,
+  comboBest,
   onRestart,
   onClose,
   onDetails
@@ -41,7 +43,7 @@ export default function SurvivorsResult({
       <div className='quill-result-heading'>
         <span className='quill-eyebrow'>NIGHT COMPLETE</span>
         <span className='quill-result-badge'>
-          {done ? '已留名' : '本局成绩'}
+          {done ? '已留名' : improved ? '新的最好成绩' : '本局成绩'}
         </span>
       </div>
       <div className='quill-result-score'>
@@ -65,6 +67,12 @@ export default function SurvivorsResult({
               <dt>等级</dt>
               <dd>LV.{result.level}</dd>
             </div>
+            {comboBest > 0 && (
+              <div>
+                <dt>最高连击</dt>
+                <dd>{comboBest}</dd>
+              </div>
+            )}
           </dl>
         </div>
         <div className='quill-result-rank' role='status' aria-live='polite'>
