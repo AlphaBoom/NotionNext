@@ -4,14 +4,20 @@ import { HEDGEHOG_URL } from '../lib/pixelCast'
 import { BOSS_PICTURES, Wordmark } from './NewGameParts'
 
 const SEEN_KEY = 'quill-new-game-show-v1'
-// The curtains start to part here; a skip after this point changes nothing.
-const PARTING = { full: 3000, short: 900 }
+// The colours start to leave here; a skip after this point changes nothing.
+const LEAVING = { full: 2900, short: 800 }
+const COLORS = ['#fff1ac', '#ffffff', '#ffb3da', '#a8ebdf', '#c3aff4']
 const CONFETTI = Array.from({ length: 36 }, (_, i) => ({
   '--x': `${(i * i * 7 + i * 41) % 100}vw`,
   '--drift': `${((i * i * 11 + i * 17) % 30) - 15}vw`,
   '--turn': `${360 + ((i * 97) % 5) * 180}deg`,
   '--wait': `${((i * i * 13 + i * 29) % 90) / 100}s`,
-  background: ['#ffd876', '#ff9ecb', '#9fe8ff', '#c9b0ff', '#fff6e0'][i % 5]
+  color: COLORS[i % 5]
+}))
+const BURST = Array.from({ length: 14 }, (_, i) => ({
+  '--angle': `${(i / 14) * 360}deg`,
+  '--far': i % 2 ? '44vmin' : '32vmin',
+  color: COLORS[i % 5]
 }))
 
 const seen = () => {
@@ -23,17 +29,16 @@ const seen = () => {
 }
 
 /**
- * The curtain call after a win. The root element's own animation is the clock:
- * closing hides the old page, revealing ends the show. A tap or key skips it.
+ * The celebration after a win. The root element's own animation is the clock:
+ * the cover hides the old page, the reveal ends the show. A tap or key skips it.
  */
 export default function NewGameOpening({ stage, onCovered, onOpeningEnd }) {
   const [short] = useState(seen)
   const [skipped, setSkipped] = useState(false)
-  const began = useRef(0)
+  const full = stage === 'reveal' && !short
 
   useEffect(() => {
     if (stage !== 'reveal') return
-    began.current = performance.now()
     try {
       localStorage.setItem(SEEN_KEY, '1')
     } catch {
@@ -53,12 +58,12 @@ export default function NewGameOpening({ stage, onCovered, onOpeningEnd }) {
   }, [stage, short])
 
   useEffect(() => {
+    if (stage !== 'reveal') return
+    const began = performance.now()
     const skip = () => {
-      const elapsed = performance.now() - began.current
-      if (stage === 'reveal' && elapsed < 350) return
-      if (stage === 'reveal' && elapsed > PARTING[short ? 'short' : 'full'])
-        return
-      if (stage === 'reveal') setSkipped(true)
+      const elapsed = performance.now() - began
+      if (elapsed > 350 && elapsed < LEAVING[short ? 'short' : 'full'])
+        setSkipped(true)
     }
     window.addEventListener('pointerdown', skip)
     window.addEventListener('keydown', skip)
@@ -80,37 +85,44 @@ export default function NewGameOpening({ stage, onCovered, onOpeningEnd }) {
         else onOpeningEnd()
       }}
     >
-      <div className='ng-show-curtain is-left' aria-hidden='true' />
-      <div className='ng-show-curtain is-right' aria-hidden='true' />
-      <div className='ng-show-valance' aria-hidden='true' />
-      <div className='ng-show-beam is-left' aria-hidden='true' />
-      <div className='ng-show-beam is-right' aria-hidden='true' />
-      {stage === 'reveal' && !short && (
+      <div className='ng-show-bands' aria-hidden='true'>
+        <i />
+        <i />
+        <i />
+        <i />
+        <i className='is-sun'>
+          <b />
+        </i>
+      </div>
+      {full && (
         <>
+          <div className='ng-show-burst' aria-hidden='true'>
+            {BURST.map((style, i) => (
+              <i key={i} style={style}>
+                ✦
+              </i>
+            ))}
+          </div>
           <div className='ng-show-confetti' aria-hidden='true'>
             {CONFETTI.map((style, i) => (
-              <i key={i} style={style} />
+              <i key={i} style={style}>
+                {['✦', '●', '＋', '♥'][i % 4]}
+              </i>
             ))}
           </div>
           <div className='ng-show-parade' aria-hidden='true'>
-            {BOSS_PICTURES.map((url, i) => (
+            {[...BOSS_PICTURES, HEDGEHOG_URL].map((url, i) => (
               <i
                 key={i}
                 style={{ backgroundImage: `url("${url}")`, '--n': i }}
               />
             ))}
-            <i
-              className='is-lead'
-              style={{ backgroundImage: `url("${HEDGEHOG_URL}")`, '--n': 8 }}
-            />
           </div>
         </>
       )}
       <div className='ng-show-title'>
         <span>EXTRA STAGE / UNLOCKED</span>
-        <div className='ng-bulbs'>
-          <Wordmark />
-        </div>
+        <Wordmark />
         <p className='ng-unlock-desktop-hint'>
           隐藏主题已解锁 · 在页面空白处右键切换
         </p>

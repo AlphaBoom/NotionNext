@@ -8,6 +8,7 @@ import {
   useState
 } from 'react'
 import { installRewardConsole } from '../lib/rewardConsole'
+import RewardColorScheme from './RewardColorScheme'
 import { REWARD_BOOT_ATTRIBUTE } from '../lib/rewardBoot'
 import {
   EMPTY_REWARD,
@@ -56,7 +57,7 @@ export default function RewardProvider({ children }) {
   }, [])
   useBrowserLayoutEffect(() => {
     // Release the first-paint shell only after the theme, hero, styles and
-    // artwork regions have committed together. Never replay the unlock.
+    // color scheme have committed together. Never replay the unlock.
     if (!restoring)
       document.documentElement.removeAttribute(REWARD_BOOT_ATTRIBUTE)
   }, [restoring])
@@ -215,18 +216,20 @@ export default function RewardProvider({ children }) {
         Hero
       }}
     >
-      {children}
-      {Menu && reward.unlocked && (
-        <Menu active={reward.enabled} onToggle={toggleReward} />
-      )}
-      {Appearance && reward.unlocked && (reward.enabled || opening) && (
-        <Appearance
-          active={reward.enabled}
-          opening={opening}
-          onCovered={commitCoveredTheme}
-          onOpeningEnd={() => setOpening(null)}
-        />
-      )}
+      <RewardColorScheme active={reward.enabled}>
+        {children}
+        {Menu && reward.unlocked && (
+          <Menu active={reward.enabled} onToggle={toggleReward} />
+        )}
+        {Appearance && reward.unlocked && (reward.enabled || opening) && (
+          <Appearance
+            active={reward.enabled}
+            opening={opening}
+            onCovered={commitCoveredTheme}
+            onOpeningEnd={() => setOpening(null)}
+          />
+        )}
+      </RewardColorScheme>
     </RewardContext.Provider>
   )
 }

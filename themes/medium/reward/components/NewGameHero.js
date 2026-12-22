@@ -7,7 +7,7 @@ import { BOSS_PICTURES, Wordmark } from './NewGameParts'
 const OFFICIAL_CHARACTERS = 'https://newgame-anime.com/character/'
 const SQUEAKS = ['噗叽！', '♪', '今晚也加油。', '！', '再来一局？']
 
-/** The hedgehog walks the stage by itself; a tap makes it hop. */
+/** The hedgehog strolls along the window by itself; a tap makes it hop. */
 function Walker() {
   const [line, setLine] = useState('')
   const sprite = useRef(null)
@@ -38,7 +38,7 @@ function Walker() {
       type='button'
       className={`ng-walker ${line ? 'is-hopping' : ''}`}
       data-ng-toy
-      aria-label='逗逗舞台上的小刺猬'
+      aria-label='逗逗散步的小刺猬'
       onClick={hop}
     >
       <span className='ng-walker-line' role='status'>
@@ -54,9 +54,9 @@ function Walker() {
 function Gallery({ trophies }) {
   const lit = BOSS_CAST.filter(boss => trophies.includes(boss.type)).length
   return (
-    <section className='ng-gallery' aria-label='首领图鉴'>
+    <section className='ng-album' aria-label='首领图鉴'>
       <h3>
-        首领图鉴
+        COLLECTION<b>首领图鉴</b>
         <span>
           {lit} / {BOSS_CAST.length}
         </span>
@@ -77,8 +77,8 @@ function Gallery({ trophies }) {
       </ul>
       <p>
         {lit === BOSS_CAST.length
-          ? '八位首领都谢幕了，灯会一直亮着。'
-          : '点下面的头像进游戏，打倒谁，谁的灯就亮。'}
+          ? '八张贴纸集齐了。'
+          : '点下面的头像进游戏，打倒一位首领就得一张贴纸。'}
       </p>
     </section>
   )
@@ -99,25 +99,45 @@ export default function NewGameHero() {
   }, [])
 
   return (
-    <section className='ng-hero' aria-label='NEW GAME! 隐藏主题已解锁'>
-      <div className='ng-stage-drape is-left' aria-hidden='true' />
-      <div className='ng-stage-drape is-right' aria-hidden='true' />
-      <div className='ng-stage-beam is-left' aria-hidden='true' />
-      <div className='ng-stage-beam is-right' aria-hidden='true' />
-      <div className='ng-stage'>
-        <div className='ng-hero-sign ng-bulbs'>
+    <>
+      <section className='ng-hero' aria-label='NEW GAME! 隐藏主题已解锁'>
+        <div className='ng-hero-geometry' aria-hidden='true'>
+          <div className='ng-hero-rays' />
+          <svg className='ng-floating-pad' viewBox='0 0 120 80' fill='none'>
+            <path
+              d='M29 18h62c13 0 23 38 18 48-5 11-20-2-27-11H38c-7 9-22 22-27 11C6 56 16 18 29 18Z'
+              fill='#a48bd5'
+              stroke='white'
+              strokeWidth='4'
+            />
+            <path d='M34 30v20m-10-10h20' stroke='white' strokeWidth='7' />
+            <circle cx='86' cy='33' r='5' fill='#fff4a2' />
+            <circle cx='97' cy='45' r='5' fill='#f78eac' />
+            <path
+              d='M54 20v-7c0-10 17-3 17-12'
+              stroke='white'
+              strokeWidth='3'
+            />
+          </svg>
+          <span className='ng-floating-star'>✦</span>
+        </div>
+        <div className='ng-hero-copy'>
+          <p className='ng-section-label'>
+            SECRET SAVE <span>BONUS UNLOCKED</span>
+          </p>
           <h2>
             <Wordmark />
           </h2>
-          <p>今日も一日、おつかれさま！</p>
-        </div>
-        <div className='ng-playbill'>
-          <p className='ng-playbill-lead'>
-            好吧，被你发现了。
-            <br />
-            这是我的另一面。
-          </p>
-          <p>
+          <p className='ng-small-jp'>今日も一日、おつかれさま！</p>
+          <div className='ng-hero-message'>
+            <span className='ng-message-index'>＋</span>
+            <p>
+              好吧，被你发现了。
+              <br />
+              这是我的另一面。
+            </p>
+          </div>
+          <p className='ng-hero-description'>
             头像里的小刺猬，就是我。
             <br />
             游戏、动画，还有我的日常，都在这里。
@@ -138,33 +158,64 @@ export default function NewGameHero() {
               )}
             </dl>
           )}
+          <span className='ng-clear-chip'>
+            HIDDEN THEME <b>UNLOCKED!</b>
+          </span>
         </div>
         <div className='ng-character-panel'>
-          <div className='ng-character-halo' aria-hidden='true' />
-          <a
-            className='ng-hero-art'
-            href={OFFICIAL_CHARACTERS}
-            target='_blank'
-            rel='noopener noreferrer'
-            aria-label='ひふみ立绘：官网角色介绍（新标签页）'
-          />
-          <div
-            className='ng-soujirou-face'
-            role='img'
-            aria-label='手中宗次郎的侧脸放大：ご機嫌ななめ，一脸不领情'
-          />
-          <p className='ng-character-name'>ひふみ と 宗次郎</p>
+          <div className='ng-character-scene'>
+            <span className='ng-hero-echo' aria-hidden='true' />
+            <a
+              className='ng-hero-art'
+              href={OFFICIAL_CHARACTERS}
+              target='_blank'
+              rel='noopener noreferrer'
+              aria-label='ひふみ立绘：官网角色介绍（新标签页）'
+            />
+            <svg
+              className='ng-detail-connector'
+              viewBox='0 0 386 420'
+              aria-hidden='true'
+            >
+              <path
+                className='ng-detail-link-wide'
+                d='M 162 178 L 132 208 L 58 250'
+              />
+              <path
+                className='ng-detail-link-mobile'
+                d='M 162 178 L 108 220 L -34 290'
+              />
+              <rect x='161' y='157' width='47' height='41' rx='3' />
+            </svg>
+            <figure className='ng-soujirou-closeup'>
+              <div
+                className='ng-soujirou-face'
+                role='img'
+                aria-label='手中宗次郎的侧脸放大：ご機嫌ななめ，一脸不领情'
+              />
+            </figure>
+          </div>
+          <p className='ng-character-name'>
+            <span>HIFUMI & SOUJIROU</span>ひふみ と 宗次郎
+          </p>
+          <span className='ng-character-number' aria-hidden='true'>
+            ✦
+          </span>
         </div>
-      </div>
-      <div className='ng-stage-floor'>
+        <span className='ng-hero-sticker' aria-hidden='true'>
+          好きなものを、
+          <br />
+          好きなだけ。
+        </span>
         <Walker />
-      </div>
-      <div className='ng-stage-apron'>
-        <Gallery trophies={trophies} />
-        <p className='ng-hero-credit'>
-          NEW GAME! <b>×</b> {siteConfig('AUTHOR')}
-        </p>
-      </div>
-    </section>
+        <div className='ng-hero-footer'>
+          <span>
+            NEW GAME! <b>×</b> {siteConfig('AUTHOR')}
+          </span>
+          <span>ひふみ と 宗次郎</span>
+        </div>
+      </section>
+      <Gallery trophies={trophies} />
+    </>
   )
 }

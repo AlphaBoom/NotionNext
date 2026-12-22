@@ -253,18 +253,19 @@ test('manual re-entry uses the same cover-first order and can be cancelled', asy
   expect(game.result.current.active).toBe(true)
 })
 
-test('the hidden theme keeps the reader in the dark or light they chose', async () => {
+test('entering from dark waits for the cover, switches all widgets to light, and restores dark on exit', async () => {
   document.documentElement.className = 'dark'
   localStorage.setItem('darkMode', 'true')
   const game = setup()
-  const dark = () => document.documentElement.classList.contains('dark')
   game.rerender({ phase: 'won' })
   await advance(3000)
+  expect(document.documentElement.classList.contains('dark')).toBe(true)
   await finishAnimation()
-  expect(game.result.current.active).toBe(true)
-  expect(dark()).toBe(true)
+  expect(document.documentElement.classList.contains('dark')).toBe(false)
+  expect(document.documentElement.style.colorScheme).toBe('light')
+  expect(localStorage.getItem('darkMode')).toBe('true')
   await finishAnimation()
   fireEvent.click(screen.getByRole('button', { name: 'Toggle reward' }))
-  expect(dark()).toBe(true)
+  expect(document.documentElement.classList.contains('dark')).toBe(true)
   expect(localStorage.getItem('darkMode')).toBe('true')
 })

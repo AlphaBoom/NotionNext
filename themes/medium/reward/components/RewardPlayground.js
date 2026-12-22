@@ -71,7 +71,27 @@ export default function RewardPlayground() {
       burst.current?.(event.clientX, event.clientY)
     }
     document.addEventListener('click', onClick, true)
+    // Cards tilt like foil under a real pointer; phones never get here.
+    let pending = 0
+    const tilt = event => {
+      const card = event.target.closest?.('#theme-medium .medium-post')
+      if (!card || pending || reduced.matches) return
+      pending = requestAnimationFrame(() => {
+        pending = 0
+        const box = card.getBoundingClientRect()
+        const x = (event.clientX - box.left) / box.width
+        const y = (event.clientY - box.top) / box.height
+        card.style.setProperty('--px', `${x * 100}%`)
+        card.style.setProperty('--py', `${y * 100}%`)
+        card.style.setProperty('--rx', `${(0.5 - y) * 7}deg`)
+        card.style.setProperty('--ry', `${(x - 0.5) * 7}deg`)
+      })
+    }
+    const fine = window.matchMedia('(hover: hover) and (pointer: fine)').matches
+    if (fine) document.addEventListener('pointermove', tilt, { passive: true })
     return () => {
+      cancelAnimationFrame(pending)
+      document.removeEventListener('pointermove', tilt)
       document.removeEventListener('click', onClick, true)
       burst.current = null
       for (const group of groups) group.remove()

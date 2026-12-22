@@ -145,8 +145,8 @@ test.each([false, true])(
       article ? 'Saved article' : 'NEW GAME!'
     )
     expect(container.querySelector('.medium-newgame')).not.toBeNull()
-    // The hidden theme has a night of its own; the reader's choice stands.
-    expect(root.classList.contains('dark')).toBe(true)
+    expect(root.classList.contains('dark')).toBe(false)
+    expect(root.style.colorScheme).toBe('light')
     expect(localStorage.getItem('darkMode')).toBe('true')
     expect(getComputedStyle(container).visibility).toBe('visible')
     expect(container.querySelector('[role="status"]')).toBeNull()

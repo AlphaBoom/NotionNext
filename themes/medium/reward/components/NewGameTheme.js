@@ -59,6 +59,7 @@ export default function NewGameTheme({
               rel='noopener noreferrer'
               aria-label='ひふみ头像：官网角色介绍（新标签页）'
             />
+            <span>CHARACTER / 04</span>
             <strong>
               <a
                 className='ng-character-link'
@@ -80,8 +81,10 @@ export default function NewGameTheme({
               <br />
               OFFICIAL SITE ↗
             </a>
-            <span>× {siteConfig('AUTHOR')}</span>
           </aside>
+          <div className='ng-edge-mark' aria-hidden='true'>
+            NEW GAME!! ＋ ANOTHER SIDE ＋ {siteConfig('AUTHOR')}
+          </div>
         </>
       )}
       {opening && (

@@ -28,3 +28,20 @@ export function rewardAfterVictory(phase, current = EMPTY_REWARD) {
 /** `#new-game` on a Vercel preview address shows the theme without a win. */
 export const isPreviewVisit = ({ hostname, hash }) =>
   hash === '#new-game' && hostname.endsWith('.vercel.app')
+
+// The hidden theme's own day or night; the blog's setting is a separate one.
+export const NIGHT_KEY = 'quill-new-game-night-v1'
+export function readNight() {
+  try {
+    return localStorage.getItem(NIGHT_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+export function writeNight(night) {
+  try {
+    localStorage.setItem(NIGHT_KEY, night ? '1' : '0')
+  } catch {
+    /* The switch still works for this visit. */
+  }
+}
