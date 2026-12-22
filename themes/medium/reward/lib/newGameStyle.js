@@ -374,6 +374,7 @@ body:has(.medium-intro-stage.is-playing) .ng-scene *, body:has(.medium-intro-sta
 § #notion-article { padding: 30px; border-radius: 18px; background: var(--ng-paper); box-shadow: 0 0 0 1px var(--ng-line), 0 14px 34px var(--ng-shadow); }
 § #article-wrapper .notion { color: var(--ng-ink); }
 § #article-wrapper .notion-h { color: var(--ng-accent); }
+§ #article-wrapper .notion-inline-code { background: var(--ng-raise); color: var(--ng-accent); }
 § #article-wrapper .notion-h1 { padding-bottom: 8px; border-bottom: 2px dotted #d9a441; }
 § #article-wrapper .notion-h1 .notion-h-title::before { content: '✦'; margin-right: .4em; color: #d9a441; }
 § #article-wrapper .notion-hr { height: 20px; margin: 30px 0; border: 0; opacity: 1; background: ${DIVIDER} center / contain no-repeat; }
@@ -510,7 +511,7 @@ body:has(§.medium-full-width) .ng-character-card { display: none; }
   .ng-stage-beam { height: 640px; width: 230px; }
   .ng-stage-floor { height: 74px; }
   .ng-gallery ul { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
-  § .medium-post::before { background-size: 22px 22px; }
+  § :is(.medium-post, .medium-masthead, .medium-article-header, .medium-archive-chart, .medium-archive-group, .medium-taxonomy, .medium-not-found, .medium-search-panel, .medium-route-loading)::before { background-size: 20px 20px; }
   § .medium-nav-inner { min-height: 66px; }
   § #medium-navigation { top: 66px; background: #3c1250; }
   § .medium-nav-item > :is(a, button) { border-radius: 14px; }
@@ -529,7 +530,7 @@ body:has(§.medium-full-width) .ng-character-card { display: none; }
   § .medium-article-around { grid-template-columns: minmax(0, 1fr); }
   § .medium-article-around .medium-next-article { grid-column: 1; }
   § .medium-archive-chart { height: 260px; padding: 20px 16px 42px; }
-  § .medium-archive-chart i { background-size: auto, 16px 24px, auto; }
+  § .medium-archive-chart i { background-size: auto, 100% 24px, auto; }
   § .medium-archive-group { padding: 24px 18px; }
   § .medium-archive-row { padding-inline: 2px; }
   § :is(.medium-search-panel, .medium-taxonomy) { margin-top: 42px; padding: 28px 18px; }
