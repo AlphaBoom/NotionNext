@@ -73,8 +73,10 @@ body:has(§) {
   .ng-scene-stickers { animation: ng-parallax linear both; animation-timeline: scroll(root); animation-range: 0 2600px; }
 }
 @keyframes ng-parallax { to { transform: translateY(-12vh); } }
-/* A game needs the whole phone: the world behind it holds its breath. */
-body:has(.medium-intro-stage.is-playing) :is(.ng-scene, .ng-hero, .ng-album) * { animation-play-state: paused !important; }
+/* A game needs the whole phone: the world behind it holds its breath. The
+   entrances must still finish: they start invisible, and the theme can be
+   switched on while a game is open. */
+body:has(.medium-intro-stage.is-playing) :is(.ng-scene, .ng-hero, .ng-album) :not(.ng-hero-copy, .ng-character-panel) { animation-play-state: paused !important; }
 .dark §::before { opacity: .55; }
 .dark §::after { -webkit-text-stroke-color: #ffffff3d; }
 
@@ -254,6 +256,8 @@ body:has(§) .ng-context-menu :is(p, small) { font-size: 11px; }
 .dark body:has(§) .ng-context-menu :is(p, small) { color: #c3b3df; }
 .dark body:has(§) .ng-context-menu :is(div, hr) { border-color: #4c3d7e; }
 .dark body:has(§) .ng-context-heading { color: #ffa9d6; }
+/* Below this width the side lettering would run over the cards. */
+@media (max-width: 1120px) { .ng-edge-mark { display: none; } }
 .ng-card-art { filter: ${STICKER.replaceAll('var(--ng-cut)', '#fff')}; }
 .dark .ng-edge-mark { opacity: .7; }
 
